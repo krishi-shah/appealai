@@ -35,6 +35,9 @@ evals = [
 ingest = [
     "pyarrow>=17",
 ]
+train = [
+    "mlflow-skinny>=3.18,<4",
+]
 ui = [
     "streamlit>=1.50",
 ]

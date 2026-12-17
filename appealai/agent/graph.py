@@ -99,6 +99,17 @@ def _timed(name: str, fn):  # type: ignore[no-untyped-def]
     return run
 
 
+def policy_query(case_summary: str) -> str:
+    """The coverage policy search query: the requested service, else the start of the summary."""
+    first = sentences(case_summary)[0] if case_summary.strip() else ""
+    return requested_service(first) or case_summary[:300]
+
+
+def evidence_query(query: str, review_type: str) -> str:
+    """The medical evidence search query: the policy query plus the review type's wording."""
+    return f"{query} {prompts.REVIEW_TYPE_TEXT[review_type]}"
+
+
 def build_graph(deps: Deps):  # type: ignore[no-untyped-def]
     def classify(state: State) -> dict[str, Any]:
         if deps.classifier:
@@ -110,8 +121,7 @@ def build_graph(deps: Deps):  # type: ignore[no-untyped-def]
         return {"review_type": guess_review_type(state["denial_letter"]), "overturn_probability": None}
 
     def plan(state: State) -> dict[str, Any]:
-        first = sentences(state["case_summary"])[0] if state["case_summary"].strip() else ""
-        query = requested_service(first) or state["case_summary"][:300]
+        query = policy_query(state["case_summary"])
         hits = deps.retriever.search(query, source_types=["coverage_policy"], k=8)
         criteria = {
             h.criterion_id: h.text for h in hits if h.criterion_id and h.score >= deps.criterion_min_score
@@ -131,7 +141,7 @@ def build_graph(deps: Deps):  # type: ignore[no-untyped-def]
                 store.add("R", s, {"from": "denial_letter"})
         for cid, text in state["criteria"].items():
             store.add("P", text, {"criterion_id": cid}, criterion_id=cid)
-        query = f"{state['query']} {prompts.REVIEW_TYPE_TEXT[state['review_type']]}"
+        query = evidence_query(state["query"], state["review_type"])
         kinds: list[tuple[Kind, list[Hit]]] = [
             ("E", deps.retriever.search(query, source_types=EVIDENCE_SOURCES, k=6)),
             ("W", deps.retriever.won_cases(state["case_summary"], k=3)),
