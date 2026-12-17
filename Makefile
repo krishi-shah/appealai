@@ -8,7 +8,9 @@ TRAEFIK_VERSION := 43.3.0
 METRICS_SERVER_VERSION := 3.14.0
 VALUES ?= deploy/helm/appealai/values.yaml
 
-.PHONY: install lint format test cluster secrets deploy db-forward teardown check-leakage images
+.PHONY: install lint format test cluster secrets deploy db-forward teardown check-leakage images baselines
+
+MLFLOW_TRACKING_URI ?= http://localhost:5000
 
 install:
 	uv sync --all-groups
@@ -46,6 +48,13 @@ teardown:
 
 check-leakage:  ## fail if outcome words are left in any case facts
 	uv run python -m appealai.ingest.splits check-leakage
+
+# Python on Windows cannot resolve *.localhost, so reach MLflow through a port forward first:
+#   kubectl -n appealai port-forward svc/mlflow 5000:5000
+baselines:  ## TF IDF baselines (validation, then the test split once) and reports/classifier.md
+	PYTHONIOENCODING=utf-8 MLFLOW_DISABLE_AGENT_HINT=1 MLFLOW_TRACKING_URI=$(MLFLOW_TRACKING_URI) \
+		uv run --group train --group evals python -m appealai.classifier.baselines --test
+	uv run python -m evals.classifier_report
 
 images:  ## build the API and UI images and load them into kind
 	docker build -t ghcr.io/krishi-shah/appealai-api:dev -f Dockerfile .
