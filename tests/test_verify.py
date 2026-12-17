@@ -119,6 +119,13 @@ def test_empty_letter(store):
         ("1,200 units", "1200 units"),
         ("at L4-L5", "disc at L4-L5"),
         ("50% relief", "50 percent relief"),
+        ("two hundred units", "200 units"),
+        ("200 units", "two hundred units"),
+        ("twenty-five visits", "25 visits"),
+        ("one hundred and fifty mg", "150 mg"),
+        ("fifteen sessions", "15 sessions"),
+        ("seen on March 4", "visit 3/4/2022"),
+        ("on 4 March", "visit on March 4, 2022"),
     ],
 )
 def test_same_number_in_another_form_is_supported(claim, evidence):
@@ -134,6 +141,9 @@ def test_same_number_in_another_form_is_supported(claim, evidence):
         ("a BMI of 26", "BMI of 25.08"),
         ("at L5-S1", "disc at L4-L5"),
         ("in 2021", "seen 3/4/2022"),
+        ("three hundred units", "200 units"),
+        ("twenty-six visits", "25 visits"),
+        ("seen on March 5", "visit 3/4/2022"),
     ],
 )
 def test_a_different_number_is_not_supported(claim, evidence):
