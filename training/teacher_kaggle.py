@@ -53,10 +53,17 @@ sh(
 
 # 2. llama.cpp server built for the T4 (compute capability 7.5).
 sh(f"git clone -q --depth 1 --branch {LLAMA_CPP_TAG} https://github.com/ggml-org/llama.cpp {LLAMA}")
-sh(
+# Kaggle's CUDA image has no libcuda for the linker: build against the toolkit's stub library, and if that
+# still fails, without virtual memory management (the only part that needs the driver library).
+configure = (
     f"cmake -S {LLAMA} -B {LLAMA}/build -DGGML_CUDA=ON -DCMAKE_CUDA_ARCHITECTURES=75 "
-    "-DLLAMA_CURL=OFF -DLLAMA_BUILD_TESTS=OFF > /dev/null"
+    "-DLLAMA_CURL=OFF -DLLAMA_BUILD_TESTS=OFF -DCMAKE_LIBRARY_PATH=/usr/local/cuda/lib64/stubs"
 )
+try:
+    sh(configure + " > /tmp/configure.log 2>&1 || (tail -30 /tmp/configure.log; false)")
+except subprocess.CalledProcessError:
+    sh(f"rm -rf {LLAMA}/build")
+    sh(configure + " -DGGML_CUDA_NO_VMM=ON > /tmp/configure.log 2>&1 || (tail -30 /tmp/configure.log; false)")
 sh(
     f"cmake --build {LLAMA}/build --target llama-server -j 4 > /tmp/build.log 2>&1 || (tail -50 /tmp/build.log; false)"
 )

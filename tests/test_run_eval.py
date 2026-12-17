@@ -113,3 +113,11 @@ def test_results_table_shows_intervals_na_coverage_and_a_labelled_cost_estimate(
     assert "N/A" in md
     assert "estimate" in md.lower()
     assert "not run" in md.lower()
+
+
+def test_full_suite_can_take_the_first_cases_of_the_frozen_list_in_order():
+    from evals.run_eval import frozen_cases
+
+    by_key = {k: record().model_copy(update={"key": k}) for k in ("A", "B", "C", "D")}
+    assert [c.key for c in frozen_cases(by_key, ["C", "A", "D", "B"], None)] == ["C", "A", "D", "B"]
+    assert [c.key for c in frozen_cases(by_key, ["C", "A", "D", "B"], 2)] == ["C", "A"]

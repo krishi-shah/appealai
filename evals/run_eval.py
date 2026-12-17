@@ -98,6 +98,11 @@ class NullRetriever:
         return []
 
 
+def frozen_cases(by_key: dict[str, CaseRecord], keys: Sequence[str], n: int | None) -> list[CaseRecord]:
+    """The frozen writer test cases in their frozen order; n takes the first n (a smaller run)."""
+    return [by_key[k] for k in keys[:n]]
+
+
 def run_system(cases: Sequence[CaseRecord], deps: Deps, out: Path | None) -> list[dict[str, Any]]:
     """One row per case, appended to out as each finishes; cases already in out are skipped."""
     done: dict[str, dict[str, Any]] = {}
@@ -233,6 +238,7 @@ def main() -> None:
     parser.add_argument("--suite", choices=["smoke", "full"], required=True)
     parser.add_argument("--model", required=True, help="the weights being served, recorded in the results")
     parser.add_argument("--freeze", action="store_true", help="write evals/datasets/writer_test.txt and exit")
+    parser.add_argument("--cases", type=int, default=None, help="full suite: only the first N frozen cases")
     parser.add_argument(
         "--bertscore", action="store_true", help="also score drafts with BERTScore (needs --group bertscore)"
     )
@@ -250,7 +256,7 @@ def main() -> None:
         cases = smoke_cases(load_split("val"))
     else:
         by_key = {c.key: c for c in load_split("test")}
-        cases = [by_key[k] for k in WRITER_TEST.read_text(encoding="utf-8").split()]
+        cases = frozen_cases(by_key, WRITER_TEST.read_text(encoding="utf-8").split(), args.cases)
 
     if args.system == "teacher_rag":
         llm = OpenAICompatibleClient(
