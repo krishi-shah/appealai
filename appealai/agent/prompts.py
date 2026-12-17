@@ -27,14 +27,15 @@ def evidence_block(store: EvidenceStore) -> str:
 
 
 def draft_messages(
-    case_summary: str, review_type: str, store: EvidenceStore, required_criteria: list[str]
+    review_type: str, store: EvidenceStore, required_criteria: list[str]
 ) -> list[dict[str, str]]:
+    """The case summary reaches the model only as R evidence, one sentence per id, so it is not sent twice."""
     criteria = ", ".join(required_criteria) if required_criteria else "none found"
     user = (
         f"Denial reason: the plan says {REVIEW_TYPE_TEXT[review_type]}.\n\n"
-        f"Case summary:\n{case_summary}\n\n"
         f"Policy criteria to address: {criteria}\n\n"
-        f"Evidence (R = case facts, P = coverage policy, E = medical evidence, W = similar appeals that were won):\n"
+        "Evidence (R = case facts from the case summary and the denial letter, P = coverage policy, "
+        "E = medical evidence, W = similar appeals that were won):\n"
         f"{evidence_block(store)}\n\n"
         "Write the appeal letter."
     )

@@ -14,7 +14,7 @@ def test_defaults_load_without_env_file():
     s = Settings()
     assert s.embedding_model == "BAAI/bge-small-en-v1.5"
     assert s.rrf_k == 60
-    assert s.max_input_chars == 12000
+    assert s.max_input_chars == 8000
     assert s.reranker_enabled is False
 
 

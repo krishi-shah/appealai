@@ -30,7 +30,7 @@ class Settings(BaseSettings):
 
     ncbi_api_key: SecretStr = SecretStr("")
     data_dir: Path = Path("data")
-    max_input_chars: int = 12000
+    max_input_chars: int = 8000  # per field; keeps the case facts well inside the prompt budget
 
 
 @lru_cache

@@ -10,6 +10,7 @@ from langgraph.graph import END, START, StateGraph
 from pydantic import BaseModel
 
 from appealai.agent import prompts
+from appealai.agent.budget import Budget, trim
 from appealai.agent.evidence import EvidenceStore, Kind
 from appealai.agent.llm import ChatClient, DraftError
 from appealai.agent.schemas import AppealLetter, Problem, VerificationReport
@@ -132,29 +133,34 @@ def build_graph(deps: Deps):  # type: ignore[no-untyped-def]
         store = EvidenceStore()
         for s in sentences(state["case_summary"]):
             store.add("R", s, {"from": "case_summary"})
+        frame = prompts.draft_messages(state["review_type"], store, list(state["criteria"]))
+        budget = Budget(used=sum(len(m["content"]) for m in frame))
         for s in sentences(state["denial_letter"]):
             if re.search(
                 r"because|not medically|experimental|investigational|not (considered )?urgent|unable to approve",
                 s,
                 re.I,
-            ):
+            ) and budget.take(s):
                 store.add("R", s, {"from": "denial_letter"})
         for cid, text in state["criteria"].items():
-            store.add("P", text, {"criterion_id": cid}, criterion_id=cid)
+            text = trim(text)
+            if budget.take(text):
+                store.add("P", text, {"criterion_id": cid}, criterion_id=cid)
         query = evidence_query(state["query"], state["review_type"])
-        kinds: list[tuple[Kind, list[Hit]]] = [
-            ("E", deps.retriever.search(query, source_types=EVIDENCE_SOURCES, k=6)),
-            ("W", deps.retriever.won_cases(state["case_summary"], k=3)),
-        ]
-        for kind, hits in kinds:
-            for h in hits:
-                store.add(kind, h.text, {"chunk_id": h.chunk_id, "header": h.header, "url": h.url})
+        evidence = deps.retriever.search(query, source_types=EVIDENCE_SOURCES, k=6)
+        won = deps.retriever.won_cases(state["case_summary"], k=3)
+        # Alternate E and W in rank order so a tight budget keeps the best of each.
+        ranked: list[tuple[Kind, Hit]] = []
+        for i in range(max(len(evidence), len(won))):
+            ranked += [("E", h) for h in evidence[i : i + 1]] + [("W", h) for h in won[i : i + 1]]
+        for kind, h in ranked:
+            text = trim(h.text)
+            if budget.take(text):
+                store.add(kind, text, {"chunk_id": h.chunk_id, "header": h.header, "url": h.url})
         return {"store": store}
 
     def draft(state: State) -> dict[str, Any]:
-        messages = prompts.draft_messages(
-            state["case_summary"], state["review_type"], state["store"], list(state["criteria"])
-        )
+        messages = prompts.draft_messages(state["review_type"], state["store"], list(state["criteria"]))
         if state.get("problems"):
             messages.append(prompts.retry_message(state["problems"]))
         try:
