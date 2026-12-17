@@ -1,0 +1,58 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - run: uv sync --locked
+      - run: uv run ruff check .
+      - run: uv run ruff format --check .
+      - run: uv run mypy appealai evals
+
+  test:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: pgvector/pgvector:pg16
+        env:
+          POSTGRES_USER: appealai
+          POSTGRES_PASSWORD: test
+          POSTGRES_DB: appealai_test
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -h 127.0.0.1 -U appealai"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      APPEALAI_TEST_DATABASE_URL: postgresql+psycopg://appealai:test@localhost:5432/appealai_test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - run: uv sync --locked
+      - name: Schema applies cleanly
+        run: psql "postgresql://appealai:test@localhost:5432/appealai_test" -v ON_ERROR_STOP=1 -f deploy/helm/appealai/files/init.sql
+      - run: uv run pytest --cov=appealai --cov-report=term-missing
+
+  helm:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install kubeconform
+        run: |
+          curl -sSfL https://github.com/yannh/kubeconform/releases/download/v0.8.0/kubeconform-linux-amd64.tar.gz | tar xz kubeconform
+      - run: helm lint deploy/helm/appealai
+      - run: helm template appealai deploy/helm/appealai | ./kubeconform -strict -summary
