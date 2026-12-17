@@ -18,6 +18,10 @@ dependencies = [
 
 [dependency-groups]
 dev = ["pytest>=8", "pytest-cov>=5", "ruff>=0.6", "mypy>=1.10", "pyyaml>=6", "types-PyYAML"]
+evals = [
+    "numpy>=1.26,<3",
+    "scikit-learn>=1.5",
+]
 
 [tool.hatch.build.targets.wheel]
 packages = ["appealai", "evals"]

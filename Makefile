@@ -8,7 +8,7 @@ TRAEFIK_VERSION := 43.3.0
 METRICS_SERVER_VERSION := 3.14.0
 VALUES ?= deploy/helm/appealai/values.yaml
 
-.PHONY: install lint format test cluster secrets deploy db-forward teardown
+.PHONY: install lint format test cluster secrets deploy db-forward teardown check-leakage
 
 install:
 	uv sync --all-groups
@@ -43,3 +43,6 @@ db-forward:  ## expose Postgres on localhost:5433
 
 teardown:
 	kind delete cluster --name $(CLUSTER)
+
+check-leakage:  ## fail if outcome words are left in any case facts
+	uv run python -m appealai.ingest.splits check-leakage

@@ -1,0 +1,21 @@
+{
+  "imr_sha256": "f68951823f6ffc09566cc190d97b2808e0269a069843efe809a3f5f90d4c893b",
+  "files": {
+    "train": {
+      "sha256": "02480ccb192a95aaff27cc57fa0cec3bf173d62e7a7c6db56f68647f9bc21c13",
+      "count": 30170
+    },
+    "val": {
+      "sha256": "141bc306a0a4496d5c6338deb9951873a4c06dc8e57abbe41202dc3f9e79a02b",
+      "count": 3904
+    },
+    "test": {
+      "sha256": "5a4d575bc4c041323fb7136c070de8ae7fc40bcecfea24a275351dbd41ab491a",
+      "count": 8122
+    },
+    "audit": {
+      "sha256": "ebb5cf945a92537bd95affd72a7ad7c58e56521c446106c45e66318c6fd3c1ae",
+      "count": 100
+    }
+  }
+}
