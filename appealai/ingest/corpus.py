@@ -51,11 +51,11 @@ def read_corpus(settings: Settings) -> Iterator[Document]:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("sources", nargs="*", default=list(SOURCES), choices=list(SOURCES))
+    parser.add_argument("sources", nargs="*", choices=[*SOURCES, []], default=[])
     parser.add_argument("--limit", type=int, default=None)
     parser.add_argument("--refresh", action="store_true")
     args = parser.parse_args()
-    for name in args.sources:
+    for name in args.sources or list(SOURCES):
         run_source(name, get_settings(), args.limit, args.refresh)
 
 
