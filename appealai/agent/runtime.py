@@ -31,6 +31,7 @@ class PgRetriever:
         self, case_facts: str, *, k: int = 3, exclude_keys: frozenset[str] = frozenset()
     ) -> list[Hit]:
         qvec = self.embedder.encode_queries([case_facts])[0]
+        copy_vec = self.embedder.encode_passages([case_facts])[0]
         with psycopg.connect(self.settings.database_url) as conn:
             return search_won_cases(
                 conn,
@@ -38,6 +39,7 @@ class PgRetriever:
                 qvec,
                 exclude_keys=set(exclude_keys),
                 max_similarity=NEAR_COPY_SIMILARITY,
+                copy_vec=copy_vec,
                 k=k,
                 rrf_k=self.settings.rrf_k,
             )

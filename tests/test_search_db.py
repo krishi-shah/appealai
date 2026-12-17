@@ -107,3 +107,19 @@ def test_won_cases_refuse_years_after_training(db):
 
 def test_hit_is_a_model():
     assert Hit.model_fields.keys() >= {"chunk_id", "text", "header", "source_type", "criterion_id", "score"}
+
+
+@pytest.mark.db
+def test_near_copies_are_judged_on_the_copy_vector_not_the_query_vector(db):
+    """A query embedding (with BGE's query prefix) of a case scores only about 0.96 against the stored
+    passage of the very same text, so copies must be judged passage to passage."""
+    rows = [("A", 2019, unit(1, 0)), ("C", 2017, unit(1, 0.6))]
+    upsert_won_cases(
+        db,
+        [(k, y, "experimental", "Pharmacy", "Patient requested Drugex.", "reasoning") for k, y, _ in rows],
+        np.stack([v for *_, v in rows]),
+    )
+    hits = search_won_cases(
+        db, "Drugex", unit(1, 0.3), copy_vec=unit(1, 0), exclude_keys=set(), max_similarity=0.97, k=3
+    )
+    assert [h.chunk_id for h in hits] == ["C"]

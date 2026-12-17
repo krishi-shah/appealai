@@ -81,7 +81,7 @@ WITH dense AS (
     SELECT w.key, row_number() OVER (ORDER BY w.embedding <=> %(qvec)s) AS rank
     FROM won_cases w
     WHERE NOT (w.key = ANY(%(exclude)s::text[]))
-      AND (%(max_sim)s::float IS NULL OR 1 - (w.embedding <=> %(qvec)s) <= %(max_sim)s::float)
+      AND (%(max_sim)s::float IS NULL OR 1 - (w.embedding <=> %(cvec)s) <= %(max_sim)s::float)
     ORDER BY w.embedding <=> %(qvec)s
     LIMIT %(limit)s
 ),
@@ -89,7 +89,7 @@ sparse AS (
     SELECT w.key, row_number() OVER (ORDER BY ts_rank_cd(w.tsv, q) DESC, w.key) AS rank
     FROM won_cases w, to_tsquery('english', %(tsq)s) q
     WHERE %(tsq)s <> '' AND w.tsv @@ q AND NOT (w.key = ANY(%(exclude)s::text[]))
-      AND (%(max_sim)s::float IS NULL OR 1 - (w.embedding <=> %(qvec)s) <= %(max_sim)s::float)
+      AND (%(max_sim)s::float IS NULL OR 1 - (w.embedding <=> %(cvec)s) <= %(max_sim)s::float)
     ORDER BY ts_rank_cd(w.tsv, q) DESC, w.key
     LIMIT %(limit)s
 ),
@@ -163,16 +163,21 @@ def search_won_cases(
     *,
     exclude_keys: set[str],
     max_similarity: float | None = None,
+    copy_vec: np.ndarray | None = None,
     k: int = 3,
     rrf_k: int = 60,
 ) -> list[Hit]:
     """Past overturned cases like this one. In training and evaluation, pass the case's own key and a
-    max_similarity so the answer cannot leak in through itself or a near copy."""
+    max_similarity so the answer cannot leak in through itself or a near copy.
+
+    qvec ranks; copy_vec (default qvec) judges copies. Pass the passage embedding of case_facts as
+    copy_vec: a query embedding of the very same text scores only about 0.96 against its stored passage."""
     _configure(conn)
     params = {
         "qvec": qvec,
         "tsq": to_or_tsquery(case_facts),
         "exclude": sorted(exclude_keys),
+        "cvec": qvec if copy_vec is None else copy_vec,
         "max_sim": max_similarity,
         "limit": 40,
         "rrf_k": rrf_k,
