@@ -9,3 +9,20 @@ postgres:
   resources:
     requests: { cpu: 100m, memory: 384Mi }
     limits: { cpu: "2", memory: 1Gi }
+
+modelServer:
+  image: ghcr.io/ggml-org/llama.cpp:server@sha256:e3f7294ef852457f7eaebcd34bf021e26a5d3433d5f8f01183787debd3e109ca
+  downloaderImage: curlimages/curl:8.11.1@sha256:c1fe1679c34d9784c1b0d1e5f62ac0a79fca01fb6377cdd33e90473c6f9f9a69
+  # Base model until the fine tuned GGUF is on the Hub. Files are pinned by revision and sha256.
+  model:
+    repo: Qwen/Qwen2.5-1.5B-Instruct-GGUF
+    revision: 91cad51170dc346986eccefdc2dd33a9da36ead9
+    files:
+      - name: qwen2.5-1.5b-instruct-q4_k_m.gguf
+        sha256: 6a1a2eb6d15622bf3c96857206351ba97e1af16c30d7a74ee38970e434e9407e
+  contextSize: 8192
+  threads: 4
+  storage: 3Gi
+  resources:
+    requests: { cpu: "2", memory: 2Gi }
+    limits: { cpu: "4", memory: 3Gi }

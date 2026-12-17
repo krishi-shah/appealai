@@ -1,0 +1,83 @@
+{{- $m := .Values.modelServer -}}
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: model-cache
+  labels: {{- include "appealai.labels" . | nindent 4 }}
+spec:
+  accessModes: [ReadWriteOnce]
+  resources:
+    requests: { storage: {{ $m.storage }} }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: model-server
+  labels: {{- include "appealai.labels" . | nindent 4 }}
+spec:
+  selector: { app: model-server }
+  ports:
+    - { name: http, port: 8080, targetPort: http }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: model-server
+  labels: {{- include "appealai.labels" . | nindent 4 }}
+spec:
+  replicas: 1
+  strategy: { type: Recreate }
+  selector:
+    matchLabels: { app: model-server }
+  template:
+    metadata:
+      labels: { app: model-server }
+    spec:
+      initContainers:
+        # Downloads each file once into the volume and refuses a file whose hash does not match.
+        - name: download-model
+          image: {{ $m.downloaderImage }}
+          command: [sh, -ec]
+          args:
+            - |
+              cd /models
+              {{- range $m.model.files }}
+              if ! echo "{{ .sha256 }}  {{ .name }}" | sha256sum -c -s 2>/dev/null; then
+                curl -fL --retry 5 -o "{{ .name }}.part" "https://huggingface.co/{{ $m.model.repo }}/resolve/{{ $m.model.revision }}/{{ .name }}"
+                echo "{{ .sha256 }}  {{ .name }}.part" | sha256sum -c -
+                mv "{{ .name }}.part" "{{ .name }}"
+              fi
+              {{- end }}
+          resources:
+            requests: { cpu: 50m, memory: 64Mi }
+            limits: { memory: 256Mi }
+          volumeMounts:
+            - { name: models, mountPath: /models }
+      containers:
+        - name: llama-server
+          image: {{ $m.image }}
+          args:
+            - --model
+            - /models/{{ (index $m.model.files 0).name }}
+            - --host
+            - 0.0.0.0
+            - --port
+            - "8080"
+            - --ctx-size
+            - {{ $m.contextSize | quote }}
+            - --threads
+            - {{ $m.threads | quote }}
+            - --jinja
+            - --metrics
+          ports:
+            - { name: http, containerPort: 8080 }
+          readinessProbe:
+            httpGet: { path: /health, port: http }
+            periodSeconds: 10
+            failureThreshold: 60
+          resources: {{- toYaml $m.resources | nindent 12 }}
+          volumeMounts:
+            - { name: models, mountPath: /models, readOnly: true }
+      volumes:
+        - name: models
+          persistentVolumeClaim: { claimName: model-cache }

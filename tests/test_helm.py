@@ -53,3 +53,26 @@ def test_every_container_has_requests_and_limits():
         for c in doc["spec"]["template"]["spec"]["containers"]:
             assert c["resources"]["requests"]["memory"], c["name"]
             assert c["resources"]["limits"]["memory"], c["name"]
+
+
+def test_model_server_downloads_a_pinned_checked_model_and_is_probed():
+    docs = render()
+    dep = find(docs, "Deployment", "model-server")
+    spec = dep["spec"]["template"]["spec"]
+    init = spec["initContainers"][0]
+    script = " ".join(init["command"] + init.get("args", []))
+    assert "sha256sum -c" in script
+    assert "/resolve/91cad51170dc346986eccefdc2dd33a9da36ead9/" in script
+    server = spec["containers"][0]
+    assert server["readinessProbe"]["httpGet"]["path"] == "/health"
+    assert server["resources"]["limits"]["cpu"]
+    assert find(docs, "PersistentVolumeClaim", "model-cache")
+    assert find(docs, "Service", "model-server")
+
+
+def test_7b_profile_swaps_the_model_and_raises_memory():
+    docs = render("-f", str(CHART / "values-7b.yaml"))
+    spec = find(docs, "Deployment", "model-server")["spec"]["template"]["spec"]
+    script = " ".join(spec["initContainers"][0]["command"] + spec["initContainers"][0].get("args", []))
+    assert "00002-of-00002" in script
+    assert spec["containers"][0]["resources"]["limits"]["memory"] == "7Gi"
