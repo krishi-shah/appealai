@@ -13,7 +13,7 @@ from appealai.agent import prompts
 from appealai.agent.budget import Budget, trim
 from appealai.agent.evidence import EvidenceStore, Kind
 from appealai.agent.llm import ChatClient, DraftError
-from appealai.agent.schemas import AppealLetter, Problem, VerificationReport
+from appealai.agent.schemas import AppealLetter, Problem, VerificationReport, letter_schema
 from appealai.agent.verify import verify
 from appealai.ingest.demo_denials import requested_service
 from appealai.ingest.findings_splitter import sentences
@@ -164,7 +164,8 @@ def build_graph(deps: Deps):  # type: ignore[no-untyped-def]
         if state.get("problems"):
             messages.append(prompts.retry_message(state["problems"]))
         try:
-            letter = deps.llm.structured(messages, AppealLetter)
+            bounded = letter_schema(list(state["store"].items), list(state["criteria"]))
+            letter = deps.llm.structured(messages, AppealLetter, json_schema=bounded)
             error = None
         except DraftError as e:
             letter, error = None, str(e)

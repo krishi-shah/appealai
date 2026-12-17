@@ -1,6 +1,7 @@
 """Structured output for the appeal letter, and the verifier's report."""
 
-from typing import Literal
+import copy
+from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
@@ -26,6 +27,49 @@ class AppealLetter(BaseModel):
 
     def claims(self) -> list[Claim]:
         return [c for p in self.paragraphs for c in p.claims]
+
+
+# Bounds the grammar enforces while the model writes, so it cannot loop until it runs out of
+# tokens (the base 1.5B model once listed E1, E2, ... E351 in one claim).
+LIMITS = {
+    "paragraphs": 4,
+    "claims": 3,
+    "text_chars": 280,
+    "evidence_ids": 3,
+    "quotes": 2,
+    "quote_chars": 150,
+    "criterion_ids": 3,
+}
+MIN_QUOTE_CHARS = 15
+
+
+def letter_schema(evidence_ids: list[str], criterion_ids: list[str]) -> dict[str, Any]:
+    """The AppealLetter JSON schema for one request: bounded, and only the ids that request has."""
+    schema = copy.deepcopy(AppealLetter.model_json_schema())
+    ids = sorted(set(evidence_ids))
+    defs = schema["$defs"]
+    schema["properties"]["paragraphs"].update(minItems=1, maxItems=LIMITS["paragraphs"])
+    defs["Paragraph"]["properties"]["claims"].update(minItems=1, maxItems=LIMITS["claims"])
+    claim = defs["Claim"]
+    props = claim["properties"]
+    props["text"].update(minLength=1, maxLength=LIMITS["text_chars"])
+    props["evidence_ids"].update(
+        items={"type": "string", "enum": ids}, minItems=1, maxItems=LIMITS["evidence_ids"]
+    )
+    props["quotes"].update(minItems=1, maxItems=LIMITS["quotes"])
+    crit = props["criterion_ids"]
+    crit.pop("default", None)
+    if criterion_ids:
+        crit.update(
+            items={"type": "string", "enum": sorted(set(criterion_ids))}, maxItems=LIMITS["criterion_ids"]
+        )
+    else:
+        crit.update(items={"type": "string"}, maxItems=0)
+    claim["required"] = ["text", "evidence_ids", "quotes", "criterion_ids"]
+    quote = defs["Quote"]["properties"]
+    quote["evidence_id"].update(enum=ids)
+    quote["quote"].update(minLength=MIN_QUOTE_CHARS, maxLength=LIMITS["quote_chars"])
+    return schema
 
 
 ProblemCode = Literal[

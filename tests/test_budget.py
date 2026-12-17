@@ -5,8 +5,8 @@ from tests.test_graph import DENIAL, SUMMARY, FakeRetriever, ScriptedLLM, hit
 
 
 def test_prompt_budget_leaves_room_for_the_answer_in_an_8k_context():
-    # (8192 context - 2048 output tokens) at 3.5 characters per token
-    assert PROMPT_CHARS == 21_504
+    # (8192 context - 3072 output tokens) at 3.5 characters per token
+    assert PROMPT_CHARS == 17_920
 
 
 def test_trim_keeps_whole_sentences_as_an_exact_prefix():

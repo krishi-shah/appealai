@@ -3,6 +3,7 @@ import json
 import httpx
 import pytest
 
+from appealai.agent.budget import OUTPUT_TOKENS
 from appealai.agent.llm import DraftError, OpenAICompatibleClient
 from appealai.agent.schemas import AppealLetter
 
@@ -45,3 +46,13 @@ def test_invalid_json_raises_draft_error():
 def test_output_cut_off_by_the_token_limit_raises_draft_error():
     with pytest.raises(DraftError, match="ran out of tokens"):
         client(json.dumps(GOOD)[:30], finish="length").structured([], AppealLetter)
+
+
+def test_a_json_schema_override_is_sent_instead_of_the_models_own():
+    seen: list = []
+    c = client(json.dumps(GOOD), seen=seen)
+    c.structured(
+        [{"role": "user", "content": "x"}], AppealLetter, json_schema={"title": "Bounded", "type": "object"}
+    )
+    assert seen[0]["response_format"]["json_schema"]["schema"]["title"] == "Bounded"
+    assert seen[0]["max_tokens"] == OUTPUT_TOKENS

@@ -10,7 +10,7 @@ from tests.test_graph import DENIAL, SUMMARY, FakeRetriever, ScriptedLLM, good_l
 
 
 class DownLLM:
-    def structured(self, messages, schema):
+    def structured(self, messages, schema, json_schema=None):
         raise httpx.ConnectError("connection refused")
 
 

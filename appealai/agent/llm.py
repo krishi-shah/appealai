@@ -5,6 +5,8 @@ from typing import Any, Protocol, TypeVar
 import httpx
 from pydantic import BaseModel, ValidationError
 
+from appealai.agent.budget import OUTPUT_TOKENS
+
 T = TypeVar("T", bound=BaseModel)
 
 
@@ -13,7 +15,9 @@ class DraftError(RuntimeError):
 
 
 class ChatClient(Protocol):
-    def structured(self, messages: list[dict[str, str]], schema: type[T]) -> T: ...
+    def structured(
+        self, messages: list[dict[str, str]], schema: type[T], json_schema: dict[str, Any] | None = None
+    ) -> T: ...
 
 
 class OpenAICompatibleClient:
@@ -24,7 +28,7 @@ class OpenAICompatibleClient:
         *,
         api_key: str = "",
         timeout: float = 600,
-        max_tokens: int = 2048,
+        max_tokens: int = OUTPUT_TOKENS,
         temperature: float = 0.2,
         client: httpx.Client | None = None,
     ):
@@ -33,7 +37,10 @@ class OpenAICompatibleClient:
         self._http = client or httpx.Client(base_url=base_url.rstrip("/"), timeout=timeout, headers=headers)
         self.last_usage: dict[str, Any] = {}
 
-    def structured(self, messages: list[dict[str, str]], schema: type[T]) -> T:
+    def structured(
+        self, messages: list[dict[str, str]], schema: type[T], json_schema: dict[str, Any] | None = None
+    ) -> T:
+        """Ask for output matching json_schema (default: schema's own), then validate it as schema."""
         body = {
             "model": self.model,
             "messages": messages,
@@ -43,7 +50,7 @@ class OpenAICompatibleClient:
                 "type": "json_schema",
                 "json_schema": {
                     "name": schema.__name__,
-                    "schema": schema.model_json_schema(),
+                    "schema": json_schema or schema.model_json_schema(),
                     "strict": True,
                 },
             },

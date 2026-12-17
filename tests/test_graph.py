@@ -41,9 +41,11 @@ class ScriptedLLM:
     def __init__(self, *outputs):
         self.outputs = list(outputs)
         self.prompts = []
+        self.schemas = []
 
-    def structured(self, messages, schema):
+    def structured(self, messages, schema, json_schema=None):
         self.prompts.append(messages)
+        self.schemas.append(json_schema)
         out = self.outputs.pop(0)
         if isinstance(out, Exception):
             raise out
@@ -160,3 +162,10 @@ def test_prompt_lists_every_evidence_id():
     prompt = "\n".join(m["content"] for m in llm.prompts[0])
     for ev in ("[R1]", "[R2]", "[E1]", "[W1]"):
         assert ev in prompt
+
+
+def test_draft_sends_a_schema_that_allows_only_the_evidence_ids_in_the_prompt():
+    llm = ScriptedLLM(good_letter())
+    run_appeal(DENIAL, SUMMARY, Deps(llm=llm, retriever=FakeRetriever()))
+    allowed = llm.schemas[0]["$defs"]["Claim"]["properties"]["evidence_ids"]["items"]["enum"]
+    assert "E1" in allowed and "R2" in allowed and "E2" not in allowed

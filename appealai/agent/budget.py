@@ -1,6 +1,6 @@
 """Keep the writer's prompt inside the model's context.
 
-The model server runs an 8,192 token context and the writer may answer with up to 2,048 tokens,
+The model server runs an 8,192 token context and the writer may answer with up to 3,072 tokens,
 so the prompt gets the rest. Characters per token measured 4.04 on the demo prompts with the
 Qwen2.5 tokenizer; 3.5 leaves room for text that tokenizes worse.
 """
@@ -10,7 +10,7 @@ from __future__ import annotations
 import re
 
 CONTEXT_TOKENS = 8192
-OUTPUT_TOKENS = 2048
+OUTPUT_TOKENS = 3072  # the largest letter the schema allows fits (tests/test_letter_schema.py)
 CHARS_PER_TOKEN = 3.5
 PROMPT_CHARS = int((CONTEXT_TOKENS - OUTPUT_TOKENS) * CHARS_PER_TOKEN)
 MAX_ITEM_CHARS = 1500
