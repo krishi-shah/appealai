@@ -68,6 +68,8 @@ spec:
             - {{ $m.contextSize | quote }}
             - --threads
             - {{ $m.threads | quote }}
+            - --cache-ram
+            - {{ $m.cacheRamMiB | quote }}
             - --jinja
             - --metrics
           ports:

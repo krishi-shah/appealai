@@ -22,6 +22,9 @@ modelServer:
         sha256: 6a1a2eb6d15622bf3c96857206351ba97e1af16c30d7a74ee38970e434e9407e
   contextSize: 8192
   threads: 4
+  # MiB of old prompts llama.cpp keeps in RAM (its default is 8192). Above the pod's memory limit it
+  # evicts the mapped model weights and generation slows about tenfold.
+  cacheRamMiB: 256
   storage: 3Gi
   resources:
     requests: { cpu: "2", memory: 2Gi }

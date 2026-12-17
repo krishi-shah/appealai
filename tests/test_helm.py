@@ -234,3 +234,16 @@ def test_eval_job_runs_the_smoke_suite_then_the_quality_gate():
     assert script.index("run_eval") < script.index("evals.check_thresholds")
     assert c["workingDir"] == "/data"
     assert pod["spec"]["enableServiceLinks"] is False
+
+
+def test_model_server_prompt_cache_stays_well_under_its_memory_limit():
+    """llama.cpp keeps old prompts in RAM (8 GiB by default). Past the pod limit it evicts the mapped model
+    weights and generation slows about tenfold."""
+
+    def mib(q: str) -> int:
+        return int(q[:-2]) * (1024 if q.endswith("Gi") else 1)
+
+    for values in ((), ("-f", str(CHART / "values-7b.yaml"))):
+        c = find(render(*values), "Deployment", "model-server")["spec"]["template"]["spec"]["containers"][0]
+        cache = int(c["args"][c["args"].index("--cache-ram") + 1])
+        assert 0 <= cache <= mib(c["resources"]["limits"]["memory"]) // 8
