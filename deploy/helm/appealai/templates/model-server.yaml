@@ -33,6 +33,7 @@ spec:
     metadata:
       labels: { app: model-server }
     spec:
+      enableServiceLinks: false
       initContainers:
         # Downloads each file once into the volume and refuses a file whose hash does not match.
         - name: download-model

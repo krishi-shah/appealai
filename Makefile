@@ -8,7 +8,7 @@ TRAEFIK_VERSION := 43.3.0
 METRICS_SERVER_VERSION := 3.14.0
 VALUES ?= deploy/helm/appealai/values.yaml
 
-.PHONY: install lint format test cluster secrets deploy db-forward teardown check-leakage
+.PHONY: install lint format test cluster secrets deploy db-forward teardown check-leakage images
 
 install:
 	uv sync --all-groups
@@ -46,3 +46,8 @@ teardown:
 
 check-leakage:  ## fail if outcome words are left in any case facts
 	uv run python -m appealai.ingest.splits check-leakage
+
+images:  ## build the API and UI images and load them into kind
+	docker build -t ghcr.io/krishi-shah/appealai-api:dev -f Dockerfile .
+	docker build -t ghcr.io/krishi-shah/appealai-ui:dev -f Dockerfile.ui .
+	kind load docker-image ghcr.io/krishi-shah/appealai-api:dev ghcr.io/krishi-shah/appealai-ui:dev --name $(CLUSTER)

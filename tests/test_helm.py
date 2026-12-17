@@ -95,3 +95,12 @@ def test_ingress_hosts_and_suspended_ingest_job():
     assert find(docs, "CronJob", "ingest")["spec"]["suspend"] is True
     for name in ("ui", "phoenix", "mlflow"):
         assert find(docs, "Deployment", name)
+
+
+def test_pods_do_not_get_service_link_variables():
+    """Services named phoenix and mlflow would otherwise inject PHOENIX_PORT=tcp://... and break those apps."""
+    for doc in render():
+        if doc["kind"] in {"Deployment", "StatefulSet"}:
+            assert doc["spec"]["template"]["spec"].get("enableServiceLinks") is False, doc["metadata"]["name"]
+        if doc["kind"] == "CronJob":
+            assert doc["spec"]["jobTemplate"]["spec"]["template"]["spec"].get("enableServiceLinks") is False

@@ -32,6 +32,7 @@ spec:
     metadata:
       labels: { app: postgres }
     spec:
+      enableServiceLinks: false
       containers:
         - name: postgres
           image: {{ .Values.postgres.image }}

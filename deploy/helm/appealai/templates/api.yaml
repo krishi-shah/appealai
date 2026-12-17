@@ -23,6 +23,7 @@ spec:
         prometheus.io/scrape: "true"
         prometheus.io/port: "8000"
     spec:
+      enableServiceLinks: false
       containers:
         - name: api
           image: {{ .Values.images.api }}

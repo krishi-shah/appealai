@@ -54,7 +54,7 @@ mlflow:
   storage: 2Gi
   resources:
     requests: { cpu: 50m, memory: 256Mi }
-    limits: { cpu: "1", memory: 768Mi }
+    limits: { cpu: "1", memory: 1Gi }
 
 ingest:
   schedule: "0 3 * * 0"

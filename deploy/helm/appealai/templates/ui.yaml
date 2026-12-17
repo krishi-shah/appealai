@@ -20,6 +20,7 @@ spec:
     metadata:
       labels: { app: ui }
     spec:
+      enableServiceLinks: false
       containers:
         - name: ui
           image: {{ .Values.images.ui }}
