@@ -11,7 +11,7 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_prefix="APPEALAI_", env_file=".env", extra="ignore")
 
     # The URL holds a password, so it stays out of repr.
-    database_url: str = Field(default="postgresql+psycopg://appealai@localhost:5433/appealai", repr=False)
+    database_url: str = Field(default="postgresql://appealai@localhost:5433/appealai", repr=False)
 
     llm_base_url: str = "http://localhost:8080/v1"
     llm_model: str = "appealai-writer"

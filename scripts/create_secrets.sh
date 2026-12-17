@@ -23,5 +23,5 @@ metadata:
   name: appealai-secrets
 stringData:
   POSTGRES_PASSWORD: "$pw"
-  APPEALAI_DATABASE_URL: "postgresql+psycopg://appealai:$pw@postgres:5432/appealai"
+  APPEALAI_DATABASE_URL: "postgresql://appealai:$pw@postgres:5432/appealai"
 YAML

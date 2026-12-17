@@ -14,6 +14,10 @@ dependencies = [
     "pydantic-settings>=2.3,<3",
     "httpx>=0.27,<1",
     "tenacity>=8.3",
+    "fastembed>=0.5",
+    "numpy>=1.26,<3",
+    "psycopg[binary]>=3.2,<4",
+    "pgvector>=0.3,<1",
 ]
 
 [dependency-groups]
@@ -47,4 +51,5 @@ addopts = "-q --tb=short"
 markers = [
     "db: needs Postgres with pgvector (set APPEALAI_TEST_DATABASE_URL)",
     "helm: needs the helm binary",
+    "slow: downloads a model",
 ]

@@ -38,7 +38,7 @@ jobs:
           --health-cmd "pg_isready -h 127.0.0.1 -U appealai"
           --health-interval 5s --health-timeout 5s --health-retries 10
     env:
-      APPEALAI_TEST_DATABASE_URL: postgresql+psycopg://appealai:test@localhost:5432/appealai_test
+      APPEALAI_TEST_DATABASE_URL: postgresql://appealai:test@localhost:5432/appealai_test
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v5
