@@ -79,15 +79,84 @@ def test_a_verified_letter_is_kept_as_a_training_conversation():
     assert "P1" in json.dumps(schema) and "R1" in json.dumps(schema)
 
 
-def test_a_letter_that_fails_verification_is_dropped_with_its_problem_codes():
-    out = rewrite(example(), Teacher(letter("conservative therapy for at least SIX weeks")))
+def test_a_letter_that_still_fails_after_a_retry_is_dropped_but_saved_for_diagnosis():
+    bad = letter("conservative therapy for at least ten weeks")
+    teacher = Teacher(bad, bad)
+    out = rewrite(example(), teacher)
     assert out["passed"] is False
     assert "quote_mismatch" in out["problems"]
     assert "messages" not in out
+    assert AppealLetter.model_validate_json(out["letter"]) == bad
+    retry_prompt = teacher.seen[1][0][-1]["content"]
+    assert "failed these checks" in retry_prompt and "ten weeks" in retry_prompt
+
+
+def test_a_retry_that_fixes_the_letter_is_kept():
+    good = letter("conservative therapy for at least six weeks")
+    out = rewrite(example(), Teacher(letter("conservative therapy for at least ten weeks"), good))
+    assert out["passed"] is True
+    assert out["repairs"] == ["retry"]
+
+
+def test_quotes_that_differ_only_in_case_spacing_or_quote_marks_are_snapped_to_the_source():
+    from appealai.synth.repair import snap_quotes
+
+    ev = {"P1": "The plan\u2019s policy:  Coverage applies when therapy \u2014 six weeks \u2014 failed."}
+    fixed, n = snap_quotes(
+        AppealLetter.model_validate(
+            {
+                "paragraphs": [
+                    {
+                        "claims": [
+                            {
+                                "text": "t",
+                                "evidence_ids": ["P1"],
+                                "quotes": [
+                                    {"evidence_id": "P1", "quote": "the PLAN's policy: coverage applies"},
+                                    {"evidence_id": "P1", "quote": "therapy - six weeks - failed"},
+                                ],
+                            }
+                        ]
+                    }
+                ]
+            }
+        ),
+        ev,
+    )
+    quotes = [q.quote for q in fixed.claims()[0].quotes]
+    assert quotes == ["The plan\u2019s policy:  Coverage applies", "therapy \u2014 six weeks \u2014 failed"]
+    assert n == 2
+    assert all(q in ev["P1"] for q in quotes)
+
+
+def test_a_quote_with_different_words_is_not_snapped():
+    from appealai.synth.repair import snap_quotes
+
+    original = letter("conservative therapy for at least ten weeks")
+    fixed, n = snap_quotes(original, {"P1": POLICY, "R1": FACT})
+    assert n == 0 and fixed == original
+
+
+def test_failing_claims_are_dropped_and_the_rest_kept_when_enough_remain():
+    from appealai.synth.repair import prune
+
+    good = letter("conservative therapy for at least six weeks").claims()[0]
+    bad = letter("conservative therapy for at least ten weeks").claims()[0]
+    mixed = AppealLetter.model_validate(
+        {
+            "paragraphs": [
+                {"claims": [good.model_dump(), bad.model_dump()]},
+                {"claims": [good.model_dump(), good.model_dump()]},
+            ]
+        }
+    )
+    pruned = prune(mixed, [1])
+    assert [len(p.claims) for p in pruned.paragraphs] == [1, 2]
+    assert prune(mixed, [0, 1, 2]) is None  # fewer than three claims would be left
 
 
 def test_invalid_teacher_output_is_recorded_not_raised():
-    out = rewrite(example(), Teacher(DraftError("truncated")))
+    out = rewrite(example(), Teacher(DraftError("truncated"), DraftError("truncated")))
     assert out["passed"] is False
     assert out["problems"] == ["invalid_output"]
 

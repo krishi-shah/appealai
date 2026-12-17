@@ -15,8 +15,9 @@ from collections import Counter
 from pathlib import Path
 
 LIMIT = 500  # examples to attempt in this run (pairs.jsonl order)
+REASONING = "medium"  # gpt-oss reasoning effort: low, medium or high
 WORKERS = 4  # parallel requests; each llama.cpp slot gets CTX_PER_SLOT tokens
-CTX_PER_SLOT = 12288
+CTX_PER_SLOT = 16384
 APPEALAI_COMMIT = "COMMIT"  # filled in by training/kaggle.py
 LLAMA_CPP_TAG = "v1.2.0"
 MODEL_REPO = "ggml-org/gpt-oss-20b-GGUF"
@@ -90,7 +91,7 @@ server = subprocess.Popen(
         str(WORKERS),
         "--jinja",
         "--chat-template-kwargs",
-        '{"reasoning_effort": "low"}',
+        json.dumps({"reasoning_effort": REASONING}),
         "--cache-ram",
         "0",
         "--host",

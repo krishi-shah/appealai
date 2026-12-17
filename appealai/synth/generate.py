@@ -21,15 +21,19 @@ import httpx
 
 from appealai.agent.evidence import Evidence, EvidenceStore
 from appealai.agent.llm import ChatClient, DraftError, OpenAICompatibleClient
-from appealai.agent.schemas import AppealLetter, letter_schema
+from appealai.agent.prompts import retry_message
+from appealai.agent.schemas import AppealLetter, VerificationReport, letter_schema
 from appealai.agent.verify import verify
 from appealai.synth.examples import WriterExample
+from appealai.synth.repair import prune, snap_quotes
 
 GUIDE = """
 
 The independent reviewer who decided this case wrote the reasoning below. Use it only as a guide to which
 arguments won. Do not cite it and do not mention a reviewer. Make an argument only if you can quote the
-evidence above word for word to support it; leave out any point the evidence does not support.
+evidence above word for word to support it; leave out any point the evidence does not support. Copy each
+quote character for character from the evidence it cites. Do not use a number, date or name from this
+reasoning unless the evidence you cite for that claim contains it.
 
 Reviewer's reasoning:
 {reasoning}"""
@@ -43,22 +47,60 @@ def teacher_messages(ex: WriterExample) -> list[dict[str, str]]:
     ]
 
 
-def rewrite(ex: WriterExample, teacher: ChatClient) -> dict[str, Any]:
-    store = EvidenceStore(items={k: Evidence(**v) for k, v in ex.evidence.items()})
-    out: dict[str, Any] = {"key": ex.key}
-    try:
-        letter = teacher.structured(
-            teacher_messages(ex),
-            AppealLetter,
-            json_schema=letter_schema(list(store.items), ex.required_criteria),
-        )
-    except DraftError:
-        return out | {"passed": False, "problems": ["invalid_output"]}
-    report = verify(letter, store, ex.required_criteria)
-    out |= {"passed": report.passed, "problems": sorted({p.code for p in report.problems})}
+def _repaired(
+    letter: AppealLetter, store: EvidenceStore, criteria: list[str]
+) -> tuple[AppealLetter, VerificationReport, list[str]]:
+    """Snap near exact quotes to the source, then, if claims still fail, try the letter without them."""
+    repairs: list[str] = []
+    snapped, changed = snap_quotes(letter, {k: v.text for k, v in store.items.items()})
+    if changed:
+        letter, repairs = snapped, ["snap"]
+    report = verify(letter, store, criteria)
     if report.passed:
-        out["messages"] = [*ex.messages, {"role": "assistant", "content": letter.model_dump_json()}]
-    return out
+        return letter, report, repairs
+    bad = sorted({p.claim_index for p in report.problems if p.claim_index is not None})
+    pruned = prune(letter, bad) if bad else None
+    if pruned is not None:
+        pruned_report = verify(pruned, store, criteria)
+        if pruned_report.passed:
+            return pruned, pruned_report, [*repairs, "prune"]
+    return letter, report, repairs
+
+
+def rewrite(ex: WriterExample, teacher: ChatClient) -> dict[str, Any]:
+    """Draft, repair, and if it still fails, one more draft with the verifier's problems, as at serving time."""
+    store = EvidenceStore(items={k: Evidence(**v) for k, v in ex.evidence.items()})
+    schema = letter_schema(list(store.items), ex.required_criteria)
+    messages = teacher_messages(ex)
+    out: dict[str, Any] = {"key": ex.key}
+    letter: AppealLetter | None = None
+    report: VerificationReport | None = None
+    for attempt in range(2):
+        try:
+            draft = teacher.structured(messages, AppealLetter, json_schema=schema)
+        except DraftError:
+            continue
+        letter, report, repairs = _repaired(draft, store, ex.required_criteria)
+        if report.passed:
+            content = letter.model_dump_json()
+            return out | {
+                "passed": True,
+                "problems": [],
+                "repairs": (["retry"] if attempt else []) + repairs,
+                "messages": [*ex.messages, {"role": "assistant", "content": content}],
+            }
+        messages = [
+            *messages,
+            {"role": "assistant", "content": draft.model_dump_json()},
+            retry_message([p.message for p in report.problems]),
+        ]
+    if letter is None or report is None:
+        return out | {"passed": False, "problems": ["invalid_output"]}
+    return out | {
+        "passed": False,
+        "problems": sorted({p.code for p in report.problems}),
+        "letter": letter.model_dump_json(),
+    }
 
 
 def run(pairs: Path, out: Path, teacher: ChatClient, *, limit: int | None, workers: int) -> None:
