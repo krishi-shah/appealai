@@ -15,26 +15,14 @@ import json
 import random
 from collections.abc import Sequence
 from pathlib import Path
-from typing import Any
-
-from pydantic import BaseModel
 
 from appealai.agent import prompts
 from appealai.agent.graph import Deps, prepare_evidence
 from appealai.ingest.demo_denials import render_denial
 from appealai.ingest.splits import CaseRecord
+from appealai.synth.examples import WriterExample
 
 PREFERRED_YEARS = range(2015, 2021)
-
-
-class WriterExample(BaseModel):
-    key: str
-    report_year: int
-    review_type: str
-    messages: list[dict[str, str]]
-    evidence: dict[str, dict[str, Any]]
-    required_criteria: list[str]
-    source_reasoning: str
 
 
 def select_pool(records: Sequence[CaseRecord], seed: int = 0) -> list[CaseRecord]:
