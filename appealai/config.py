@@ -22,6 +22,10 @@ class Settings(BaseSettings):
     judge_base_url: str = ""
     judge_model: str = "mistral-small-3.2-24b"
     judge_api_key: SecretStr = SecretStr("")
+    # The final evaluation judge, a different model from the filter judge above (evals/judge.py).
+    eval_judge_base_url: str = ""
+    eval_judge_model: str = "phi-4"
+    eval_judge_api_key: SecretStr = SecretStr("")
 
     embedding_model: str = "BAAI/bge-small-en-v1.5"
     reranker_model: str = "BAAI/bge-reranker-base"
