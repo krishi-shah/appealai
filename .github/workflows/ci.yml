@@ -19,7 +19,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v5
-      - run: uv sync --locked --group evals
+      - run: uv sync --locked --group evals --group ingest
       - run: uv run ruff check .
       - run: uv run ruff format --check .
       - run: uv run mypy appealai evals
@@ -42,7 +42,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v5
-      - run: uv sync --locked --group evals
+      - run: uv sync --locked --group evals --group ingest
       - name: Schema applies cleanly
         run: psql "postgresql://appealai:test@localhost:5432/appealai_test" -v ON_ERROR_STOP=1 -f deploy/helm/appealai/files/init.sql
       - run: uv run pytest --cov=appealai --cov-report=term-missing
