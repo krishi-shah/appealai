@@ -92,3 +92,25 @@ def test_pubmed_query_asks_for_reviews_and_guidelines():
     q = pubmed.build_query("proton beam therapy")
     assert '"proton beam therapy"[tiab]' in q
     assert "systematic review[pt]" in q and "guideline[pt]" in q
+
+
+def test_pubmed_retries_after_a_network_timeout(monkeypatch):
+    calls = {"n": 0}
+
+    def handler(request):
+        calls["n"] += 1
+        if calls["n"] == 1:
+            raise httpx.ReadTimeout("slow", request=request)
+        if "esearch" in request.url.path:
+            return httpx.Response(200, json={"esearchresult": {"idlist": ["123"]}})
+        return httpx.Response(200, text=PUBMED_XML)
+
+    real_client = httpx.Client
+    monkeypatch.setattr(
+        pubmed.httpx, "Client", lambda **kw: real_client(transport=httpx.MockTransport(handler))
+    )
+    monkeypatch.setattr(pubmed.time, "sleep", lambda s: None)
+    from appealai.config import Settings
+
+    docs = list(pubmed.ingest_terms(["gout"], Settings()))
+    assert [d.doc_id for d in docs] == ["pubmed:123"]

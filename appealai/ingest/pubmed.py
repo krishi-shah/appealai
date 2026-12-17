@@ -56,14 +56,16 @@ def ingest_terms(terms: Iterable[str], settings: Settings, per_term: int = 15) -
     with httpx.Client(timeout=60, headers={"User-Agent": USER_AGENT}) as client:
 
         def get(path: str, **params: str | int) -> httpx.Response:
-            for attempt in range(5):
-                time.sleep(pause * (attempt + 1))
-                r = client.get(f"{EUTILS}/{path}", params={**base, **params})
-                if r.status_code not in (429, 500, 502, 503):
+            for attempt in range(6):
+                time.sleep(pause * 2**attempt)
+                try:
+                    r = client.get(f"{EUTILS}/{path}", params={**base, **params})
+                except httpx.TransportError:
+                    continue
+                if r.status_code not in (429, 500, 502, 503, 504):
                     r.raise_for_status()
                     return r
-            r.raise_for_status()
-            return r
+            raise RuntimeError(f"PubMed {path} kept failing; rerun to resume from scratch for this source")
 
         for term in dict.fromkeys(terms):
             found = get(
