@@ -38,7 +38,7 @@ secrets:
 	KUBE_CONTEXT=$(CTX) NAMESPACE=$(NS) bash scripts/create_secrets.sh
 
 deploy: secrets  ## install or upgrade the chart
-	$(HELM) upgrade --install appealai deploy/helm/appealai -n $(NS) -f $(VALUES) --wait --timeout 15m
+	$(HELM) upgrade --install appealai deploy/helm/appealai -n $(NS) -f $(VALUES) $(if $(EXTRA),-f $(EXTRA)) --wait --timeout 15m
 
 db-forward:  ## expose Postgres on localhost:5433
 	$(KUBECTL) -n $(NS) port-forward svc/postgres 5433:5432
