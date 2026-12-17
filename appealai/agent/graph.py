@@ -1,0 +1,241 @@
+"""classify -> plan -> retrieve -> draft -> verify (-> draft once more on failure) -> finalize."""
+
+import re
+import time
+from dataclasses import dataclass
+from typing import Any, Protocol, TypedDict
+
+from langgraph.graph import END, START, StateGraph
+from pydantic import BaseModel
+
+from appealai.agent import prompts
+from appealai.agent.evidence import EvidenceStore, Kind
+from appealai.agent.llm import ChatClient, DraftError
+from appealai.agent.schemas import AppealLetter, Problem, VerificationReport
+from appealai.agent.verify import verify
+from appealai.ingest.demo_denials import requested_service
+from appealai.ingest.findings_splitter import sentences
+from appealai.retrieval.search import Hit
+
+MAX_DRAFTS = 2
+MAX_CRITERIA = 5
+EVIDENCE_SOURCES = ["guideline", "pubmed", "fda_label", "regulation"]
+
+
+class Retriever(Protocol):
+    def search(self, query: str, *, source_types: list[str] | None = None, k: int = 8) -> list[Hit]: ...
+    def won_cases(self, case_facts: str, *, k: int = 3) -> list[Hit]: ...
+
+
+class Classifier(Protocol):
+    def predict(self, case_facts: str) -> dict[str, Any]: ...
+
+
+@dataclass
+class Deps:
+    llm: ChatClient
+    retriever: Retriever
+    classifier: Classifier | None = None
+    criterion_min_score: float = 0.0
+
+
+class Citation(BaseModel):
+    evidence_id: str
+    kind: str
+    text: str
+    source: dict[str, Any]
+
+
+class AppealResult(BaseModel):
+    letter_text: str
+    letter: AppealLetter | None
+    citations: list[Citation]
+    verification: VerificationReport
+    unresolved: list[str]
+    review_type: str
+    overturn_probability: float | None
+    drafts: int
+    error: str | None = None
+    timings: dict[str, float]
+
+
+class State(TypedDict, total=False):
+    denial_letter: str
+    case_summary: str
+    review_type: str
+    overturn_probability: float | None
+    query: str
+    criteria: dict[str, str]
+    store: EvidenceStore
+    letter: AppealLetter | None
+    report: VerificationReport
+    problems: list[str]
+    drafts: int
+    error: str | None
+    timings: dict[str, float]
+
+
+def guess_review_type(denial_letter: str) -> str:
+    """Fallback when no classifier is loaded: read the plan's stated reason."""
+    text = denial_letter.lower()
+    if re.search(r"experimental|investigational", text):
+        return "experimental"
+    if re.search(r"\burgent|emergen", text):
+        return "urgent_care"
+    return "medical_necessity"
+
+
+def _timed(name: str, fn):  # type: ignore[no-untyped-def]
+    def run(state: State) -> dict[str, Any]:
+        started = time.perf_counter()
+        out = fn(state)
+        timings = dict(state.get("timings", {}))
+        timings[name] = timings.get(name, 0.0) + time.perf_counter() - started
+        return {**out, "timings": timings}
+
+    return run
+
+
+def build_graph(deps: Deps):  # type: ignore[no-untyped-def]
+    def classify(state: State) -> dict[str, Any]:
+        if deps.classifier:
+            out = deps.classifier.predict(state["case_summary"])
+            return {
+                "review_type": out["review_type"],
+                "overturn_probability": out.get("overturn_probability"),
+            }
+        return {"review_type": guess_review_type(state["denial_letter"]), "overturn_probability": None}
+
+    def plan(state: State) -> dict[str, Any]:
+        first = sentences(state["case_summary"])[0] if state["case_summary"].strip() else ""
+        query = requested_service(first) or state["case_summary"][:300]
+        hits = deps.retriever.search(query, source_types=["coverage_policy"], k=8)
+        criteria = {
+            h.criterion_id: h.text for h in hits if h.criterion_id and h.score >= deps.criterion_min_score
+        }
+        return {"query": query, "criteria": dict(list(criteria.items())[:MAX_CRITERIA])}
+
+    def retrieve(state: State) -> dict[str, Any]:
+        store = EvidenceStore()
+        for s in sentences(state["case_summary"]):
+            store.add("R", s, {"from": "case_summary"})
+        for s in sentences(state["denial_letter"]):
+            if re.search(
+                r"because|not medically|experimental|investigational|not (considered )?urgent|unable to approve",
+                s,
+                re.I,
+            ):
+                store.add("R", s, {"from": "denial_letter"})
+        for cid, text in state["criteria"].items():
+            store.add("P", text, {"criterion_id": cid}, criterion_id=cid)
+        query = f"{state['query']} {prompts.REVIEW_TYPE_TEXT[state['review_type']]}"
+        kinds: list[tuple[Kind, list[Hit]]] = [
+            ("E", deps.retriever.search(query, source_types=EVIDENCE_SOURCES, k=6)),
+            ("W", deps.retriever.won_cases(state["case_summary"], k=3)),
+        ]
+        for kind, hits in kinds:
+            for h in hits:
+                store.add(kind, h.text, {"chunk_id": h.chunk_id, "header": h.header, "url": h.url})
+        return {"store": store}
+
+    def draft(state: State) -> dict[str, Any]:
+        messages = prompts.draft_messages(
+            state["case_summary"], state["review_type"], state["store"], list(state["criteria"])
+        )
+        if state.get("problems"):
+            messages.append(prompts.retry_message(state["problems"]))
+        try:
+            letter = deps.llm.structured(messages, AppealLetter)
+            error = None
+        except DraftError as e:
+            letter, error = None, str(e)
+        return {"letter": letter, "drafts": state.get("drafts", 0) + 1, "error": error}
+
+    def check(state: State) -> dict[str, Any]:
+        required = list(state["criteria"])
+        letter = state.get("letter")
+        if letter is None:
+            report = VerificationReport(
+                passed=False,
+                problems=[
+                    Problem(
+                        code="empty_letter",
+                        message=f"The output was not a valid letter ({state.get('error')}).",
+                    )
+                ],
+                criteria_required=required,
+                criteria_covered=[],
+            )
+        else:
+            report = verify(letter, state["store"], required)
+        return {"report": report, "problems": [p.message for p in report.problems]}
+
+    def after_check(state: State) -> str:
+        return "draft" if not state["report"].passed and state["drafts"] < MAX_DRAFTS else "end"
+
+    g = StateGraph(State)
+    for name, fn in [
+        ("classify", classify),
+        ("plan", plan),
+        ("retrieve", retrieve),
+        ("draft", draft),
+        ("verify", check),
+    ]:
+        g.add_node(name, _timed(name, fn))
+    g.add_edge(START, "classify")
+    g.add_edge("classify", "plan")
+    g.add_edge("plan", "retrieve")
+    g.add_edge("retrieve", "draft")
+    g.add_edge("draft", "verify")
+    g.add_conditional_edges("verify", after_check, {"draft": "draft", "end": END})
+    return g.compile()
+
+
+def render_letter(letter: AppealLetter) -> str:
+    body = [
+        " ".join(f"{c.text} [{', '.join(c.evidence_ids)}]" for c in p.claims)
+        for p in letter.paragraphs
+        if p.claims
+    ]
+    return "\n\n".join(["To the Appeals Department,", *body, "Sincerely,"])
+
+
+def finalize(state: State) -> AppealResult:
+    store, report, letter = state["store"], state["report"], state.get("letter")
+    unresolved = [
+        f"Criterion {cid} could not be supported from the evidence: {state['criteria'][cid]}"
+        for cid in report.criteria_required
+        if cid not in report.criteria_covered
+    ]
+    if not state["criteria"]:
+        unresolved.append(
+            "No coverage policy criteria matched this request, so policy requirements were not checked."
+        )
+    cited = sorted({e for c in letter.claims() for e in c.evidence_ids} if letter else set())
+    citations = [
+        Citation(evidence_id=e, kind=ev.kind, text=ev.text, source=ev.source)
+        for e in cited
+        if (ev := store.get(e))
+    ]
+    error = None
+    if letter is None:
+        error = (
+            f"The model could not produce a valid letter after {state['drafts']} tries: {state.get('error')}"
+        )
+    return AppealResult(
+        letter_text=render_letter(letter) if letter else "",
+        letter=letter,
+        citations=citations,
+        verification=report,
+        unresolved=unresolved,
+        review_type=state["review_type"],
+        overturn_probability=state.get("overturn_probability"),
+        drafts=state["drafts"],
+        error=error,
+        timings=state.get("timings", {}),
+    )
+
+
+def run_appeal(denial_letter: str, case_summary: str, deps: Deps) -> AppealResult:
+    state = build_graph(deps).invoke({"denial_letter": denial_letter, "case_summary": case_summary})
+    return finalize(state)  # type: ignore[arg-type]
