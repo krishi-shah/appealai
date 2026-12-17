@@ -104,3 +104,11 @@ def test_pods_do_not_get_service_link_variables():
             assert doc["spec"]["template"]["spec"].get("enableServiceLinks") is False, doc["metadata"]["name"]
         if doc["kind"] == "CronJob":
             assert doc["spec"]["jobTemplate"]["spec"]["template"]["spec"].get("enableServiceLinks") is False
+
+
+def test_mlflow_runs_without_the_job_executor():
+    """The job runner filled the 1Gi limit at startup and got the pod OOM killed; tracking needs no jobs."""
+    mlflow = find(render(), "Deployment", "mlflow")
+    container = mlflow["spec"]["template"]["spec"]["containers"][0]
+    env = {e["name"]: e["value"] for e in container.get("env", [])}
+    assert env.get("MLFLOW_SERVER_ENABLE_JOB_EXECUTION") == "false"
