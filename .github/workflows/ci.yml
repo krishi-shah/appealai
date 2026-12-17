@@ -56,3 +56,7 @@ jobs:
           curl -sSfL https://github.com/yannh/kubeconform/releases/download/v0.8.0/kubeconform-linux-amd64.tar.gz | tar xz kubeconform
       - run: helm lint deploy/helm/appealai
       - run: helm template appealai deploy/helm/appealai | ./kubeconform -strict -summary
+      - run: |
+          for v in values-7b.yaml values-ci.yaml; do
+            helm template appealai deploy/helm/appealai -f deploy/helm/appealai/$v | ./kubeconform -strict -summary
+          done

@@ -11,6 +11,7 @@ import psycopg
 
 from appealai.config import Settings, get_settings
 from appealai.ingest.documents import Document
+from appealai.ingest.splits import CaseRecord
 from appealai.retrieval.chunking import Chunk, chunk_document
 from appealai.retrieval.search import upsert_chunks, upsert_won_cases
 
@@ -61,11 +62,19 @@ def index_chunks(conn: psycopg.Connection, chunks: Sequence[Chunk], embedder: Pa
     return len(todo)
 
 
-def index_won_cases(conn: psycopg.Connection, settings: Settings, embedder: PassageEncoder) -> int:
+def won_case_pool(cases: Sequence[CaseRecord], limit: int | None = None) -> list[CaseRecord]:
+    """Full overturns only, in key order; a limit (for CI) takes the first ones."""
+    pool = sorted((c for c in cases if c.overturned and not c.partially_overturned), key=lambda c: c.key)
+    return pool[:limit] if limit is not None else pool
+
+
+def index_won_cases(
+    conn: psycopg.Connection, settings: Settings, embedder: PassageEncoder, limit: int | None = None
+) -> int:
     """Overturned training cases only, never partial overturns, searched by their case facts."""
     from appealai.ingest.splits import load_split
 
-    cases = [c for c in load_split("train", settings) if c.overturned and not c.partially_overturned]
+    cases = won_case_pool(load_split("train", settings), limit)
     have = {r[0] for r in conn.execute("SELECT key FROM won_cases").fetchall()}
     todo = [c for c in cases if c.key not in have]
     for i in range(0, len(todo), BATCH):
@@ -82,6 +91,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("what", choices=["chunks", "won-cases"])
     parser.add_argument("--budget", type=int, default=DEFAULT_BUDGET)
+    parser.add_argument("--limit", type=int, default=None, help="won-cases only: index the first N (for CI)")
     args = parser.parse_args()
 
     from appealai.ingest.corpus import read_corpus
@@ -98,7 +108,7 @@ def main() -> None:
             print(f"{len(chunks)} chunks selected")
             print(f"{index_chunks(conn, chunks, embedder)} added")
         else:
-            print(f"{index_won_cases(conn, settings, embedder)} won cases added")
+            print(f"{index_won_cases(conn, settings, embedder, args.limit)} won cases added")
 
 
 if __name__ == "__main__":

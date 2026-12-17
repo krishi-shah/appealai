@@ -69,8 +69,9 @@ def read_documents(
 
 
 def ingest(settings: Settings, limit: int | None = None) -> Iterator[Document]:
-    count = 0
+    """A limit applies to each part, so a small corpus still has policies, regulations and guidelines."""
     for part, (source_type, shards, tags) in PARTS.items():
+        count = 0
         paths = [
             fetch(
                 parquet_url(part, i),
@@ -84,4 +85,4 @@ def ingest(settings: Settings, limit: int | None = None) -> Iterator[Document]:
             yield doc
             count += 1
             if limit is not None and count >= limit:
-                return
+                break

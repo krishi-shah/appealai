@@ -114,3 +114,18 @@ def test_pubmed_retries_after_a_network_timeout(monkeypatch):
 
     docs = list(pubmed.ingest_terms(["gout"], Settings()))
     assert [d.doc_id for d in docs] == ["pubmed:123"]
+
+
+def test_hicric_limit_applies_to_each_part_so_a_small_corpus_has_every_source_type(monkeypatch, tmp_path):
+    from appealai.config import Settings
+    from appealai.ingest import hicric
+
+    monkeypatch.setattr(hicric, "fetch", lambda url, dest, **kw: dest)
+
+    def fake_docs(paths, source_type, tags):
+        for i in range(5):
+            yield source_type, i
+
+    monkeypatch.setattr(hicric, "read_documents", fake_docs)
+    got = list(hicric.ingest(Settings(data_dir=tmp_path), limit=2))
+    assert got == [(t, i) for t in ("coverage_policy", "regulation", "guideline") for i in range(2)]
