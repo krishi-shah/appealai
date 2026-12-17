@@ -49,7 +49,10 @@ if st.button("Draft appeal", type="primary", disabled=not (denial.strip() and su
             ) as r:
                 if r.status_code != 200:
                     r.read()
-                    error = r.json().get("detail", r.text)
+                    try:
+                        error = r.json().get("detail", r.text)
+                    except ValueError:
+                        error = f"The API answered {r.status_code}: {r.text[:200]}"
                 for line in r.iter_lines():
                     if not line.startswith("data: "):
                         continue
@@ -61,7 +64,10 @@ if st.button("Draft appeal", type="primary", disabled=not (denial.strip() and su
                     else:
                         error = event["detail"]
         except httpx.HTTPError as e:
-            error = f"Could not reach the API: {e.__class__.__name__}"
+            error = (
+                f"Could not reach the API ({e.__class__.__name__}). It may still be starting, or its database "
+                "or model server may be down."
+            )
         status.update(label="Done" if result else "Failed", state="complete" if result else "error")
 
     if error:

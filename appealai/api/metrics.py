@@ -7,6 +7,12 @@ class Metrics:
         self.appeals = Counter(
             "appealai_appeals_total", "Appeal requests by outcome", ["outcome"], registry=self.registry
         )
+        self.rejected_inputs = Counter(
+            "appealai_rejected_inputs_total",
+            "Requests refused before drafting, by reason",
+            ["reason"],
+            registry=self.registry,
+        )
         self.verifier_failures = Counter(
             "appealai_verifier_failures_total",
             "Problems found by the verifier, by code",

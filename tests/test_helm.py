@@ -178,12 +178,15 @@ def test_network_policies_can_be_turned_off():
     assert not [d for d in render("--set", "networkPolicy.enabled=false") if d["kind"] == "NetworkPolicy"]
 
 
-METRICS = (
-    "appealai_appeals_total",
-    "appealai_appeal_seconds",
-    "appealai_verifier_failures_total",
-    "appealai_generation_tokens_per_second",
-)
+def _api_metric_names() -> list[str]:
+    from appealai.api.metrics import Metrics
+
+    names = [m.name for m in Metrics().registry.collect()]
+    # Counters are collected without their _total suffix.
+    return [n if n.endswith(("_seconds", "_per_second")) else f"{n}_total" for n in names]
+
+
+METRICS = _api_metric_names()
 
 
 def test_monitoring_scrapes_the_api_and_the_dashboard_covers_every_metric():
@@ -247,3 +250,9 @@ def test_model_server_prompt_cache_stays_well_under_its_memory_limit():
         c = find(render(*values), "Deployment", "model-server")["spec"]["template"]["spec"]["containers"][0]
         cache = int(c["args"][c["args"].index("--cache-ram") + 1])
         assert 0 <= cache <= mib(c["resources"]["limits"]["memory"]) // 8
+
+
+def test_api_is_ready_only_when_its_dependencies_are():
+    c = find(render(), "Deployment", "api")["spec"]["template"]["spec"]["containers"][0]
+    assert c["readinessProbe"]["httpGet"]["path"] == "/readyz"
+    assert c["livenessProbe"]["httpGet"]["path"] == "/healthz"

@@ -46,6 +46,16 @@
       "targets": [
         { "refId": "A", "expr": "max(appealai_generation_tokens_per_second)" }
       ]
+    },
+    {
+      "id": 5,
+      "type": "timeseries",
+      "title": "Rejected inputs by reason (per hour)",
+      "gridPos": { "x": 0, "y": 16, "w": 12, "h": 8 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        { "refId": "A", "expr": "sum by (reason) (increase(appealai_rejected_inputs_total[1h]))", "legendFormat": "{{reason}}" }
+      ]
     }
   ]
 }

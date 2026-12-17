@@ -32,9 +32,15 @@ spec:
             - { name: http, containerPort: 8000 }
           env:
             {{- include "appealai.apiEnv" . | nindent 12 }}
+          # Ready only when Postgres and the model server answer; alive as long as the process does.
           readinessProbe:
-            httpGet: { path: /healthz, port: http }
+            httpGet: { path: /readyz, port: http }
             periodSeconds: 10
+            timeoutSeconds: 5
+          livenessProbe:
+            httpGet: { path: /healthz, port: http }
+            periodSeconds: 20
+            failureThreshold: 6
           resources: {{- toYaml .Values.api.resources | nindent 12 }}
 ---
 apiVersion: autoscaling/v2
