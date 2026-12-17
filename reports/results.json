@@ -1,0 +1,52 @@
+{
+ "smoke": {
+  "base_rag": {
+   "model": "qwen2.5-1.5b-instruct-q4_k_m",
+   "description": "Base model with retrieval",
+   "metrics": {
+    "n_cases": 10,
+    "letters_produced": 1.0,
+    "citation_validity": {
+     "value": 0.5813953488372093,
+     "ci": [
+      0.36358800773694394,
+      0.7608954451345756
+     ]
+    },
+    "unsupported_claim_rate": {
+     "value": 0.4186046511627907,
+     "ci": [
+      0.23910455486542445,
+      0.636411992263056
+     ]
+    },
+    "criteria_coverage": null,
+    "first_draft_pass_rate": {
+     "value": 0.0,
+     "ci": [
+      0.0,
+      0.0
+     ]
+    },
+    "verifier_pass_rate": {
+     "value": 0.1,
+     "ci": [
+      0.0,
+      0.3
+     ]
+    },
+    "latency_p50_s": 164.24063364999893,
+    "latency_p95_s": 294.8212278700317,
+    "tokens_per_second_mean": 12.81148195433037,
+    "problem_codes": {
+     "quote_mismatch": 18,
+     "no_citation": 18,
+     "no_outside_evidence": 5,
+     "duplicate_claim": 4,
+     "unsupported_number": 1
+    }
+   },
+   "judge": null
+  }
+ }
+}

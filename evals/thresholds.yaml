@@ -2,5 +2,5 @@
 # Each threshold is the measured value minus 0.05, floored at 0; see reports/results.md for the run.
 suite: smoke
 system: base_rag
-citation_validity: 0.0
+citation_validity: 0.53
 first_draft_pass_rate: 0.0
