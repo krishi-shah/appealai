@@ -21,3 +21,19 @@ Checked before first use. "Pending" means the source is not used, or nothing der
 | BGE small en v1.5 | MIT | Embeddings |
 | gpt-oss-20b | Apache 2.0 (open weights) | Teacher. The license does not restrict training on outputs |
 | Mistral Small 3.2 24B Instruct | Apache 2.0 | Filter judge |
+| Phi-4 | MIT | Final evaluation judge (planned) |
+
+## Software run in the cluster
+
+All are used unmodified, each as its own service.
+
+| Software | License | Note |
+|---|---|---|
+| PostgreSQL, pgvector | PostgreSQL License | |
+| llama.cpp server | MIT | |
+| Traefik | MIT | Ingress |
+| Arize Phoenix 23.0.0 | Elastic License 2.0 | Free to self host; the license forbids offering it to others as a managed service, which this project does not do |
+| MLflow | Apache 2.0 | |
+| Prometheus | Apache 2.0 | |
+| Grafana 11.6 | AGPL 3.0 | Unmodified and not distributed by this project, so no source offer is required |
+| Streamlit, FastAPI, LangGraph, fastembed | Apache 2.0 / MIT | Python dependencies, see `uv.lock` |
