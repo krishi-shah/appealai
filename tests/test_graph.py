@@ -33,7 +33,7 @@ class FakeRetriever:
             return self.policies
         return [hit("e1", "Randomized trials show Drugex reduces flares in adults who failed methotrexate.")]
 
-    def won_cases(self, case_facts, *, k=3):
+    def won_cases(self, case_facts, *, k=3, exclude_keys=frozenset()):
         return [hit("W-1", "The reviewer found Drugex appropriate after methotrexate failure.", "won_case")]
 
 

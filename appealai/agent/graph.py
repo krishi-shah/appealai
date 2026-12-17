@@ -29,7 +29,9 @@ EVIDENCE_SOURCES = ["guideline", "pubmed", "fda_label", "regulation"]
 
 class Retriever(Protocol):
     def search(self, query: str, *, source_types: list[str] | None = None, k: int = 8) -> list[Hit]: ...
-    def won_cases(self, case_facts: str, *, k: int = 3) -> list[Hit]: ...
+    def won_cases(
+        self, case_facts: str, *, k: int = 3, exclude_keys: frozenset[str] = frozenset()
+    ) -> list[Hit]: ...
 
 
 class Classifier(Protocol):
@@ -72,6 +74,7 @@ class State(TypedDict, total=False):
     query: str
     criteria: dict[str, str]
     policies: list[Hit]
+    exclude_keys: list[str]
     store: EvidenceStore
     letter: AppealLetter | None
     report: VerificationReport
@@ -114,7 +117,9 @@ def evidence_query(query: str, review_type: str) -> str:
     return f"{query} {prompts.REVIEW_TYPE_TEXT[review_type]}"
 
 
-def build_graph(deps: Deps):  # type: ignore[no-untyped-def]
+def make_nodes(deps: Deps) -> dict[str, Any]:
+    """The graph's steps, also used on their own to build training examples."""
+
     def classify(state: State) -> dict[str, Any]:
         if deps.classifier:
             out = deps.classifier.predict(state["case_summary"])
@@ -159,7 +164,12 @@ def build_graph(deps: Deps):  # type: ignore[no-untyped-def]
                 store.add("P", text, {"chunk_id": h.chunk_id, "header": h.header, "url": h.url})
         query = evidence_query(state["query"], state["review_type"])
         evidence = deps.retriever.search(query, source_types=EVIDENCE_SOURCES, k=6)
-        won = deps.retriever.won_cases(state["case_summary"], k=3)
+        exclude = frozenset(state.get("exclude_keys", []))
+        won = [
+            h
+            for h in deps.retriever.won_cases(state["case_summary"], k=3, exclude_keys=exclude)
+            if h.chunk_id not in exclude
+        ]
         # Alternate E and W in rank order so a tight budget keeps the best of each.
         ranked: list[tuple[Kind, Hit]] = []
         for i in range(max(len(evidence), len(won))):
@@ -201,17 +211,35 @@ def build_graph(deps: Deps):  # type: ignore[no-untyped-def]
             report = verify(letter, state["store"], required)
         return {"report": report, "problems": [p.message for p in report.problems]}
 
+    return {"classify": classify, "plan": plan, "retrieve": retrieve, "draft": draft, "verify": check}
+
+
+def prepare_evidence(
+    denial_letter: str,
+    case_summary: str,
+    review_type: str,
+    deps: Deps,
+    exclude_keys: frozenset[str] = frozenset(),
+) -> State:
+    """Plan and retrieve as the graph does, for a known review type, without drafting."""
+    nodes = make_nodes(deps)
+    state: State = {
+        "denial_letter": denial_letter,
+        "case_summary": case_summary,
+        "review_type": review_type,
+        "exclude_keys": sorted(exclude_keys),
+    }
+    state.update(nodes["plan"](state))  # type: ignore[typeddict-item]
+    state.update(nodes["retrieve"](state))  # type: ignore[typeddict-item]
+    return state
+
+
+def build_graph(deps: Deps):  # type: ignore[no-untyped-def]
     def after_check(state: State) -> str:
         return "draft" if not state["report"].passed and state["drafts"] < MAX_DRAFTS else "end"
 
     g = StateGraph(State)
-    for name, fn in [
-        ("classify", classify),
-        ("plan", plan),
-        ("retrieve", retrieve),
-        ("draft", draft),
-        ("verify", check),
-    ]:
+    for name, fn in make_nodes(deps).items():
         g.add_node(name, _timed(name, fn))
     g.add_edge(START, "classify")
     g.add_edge("classify", "plan")

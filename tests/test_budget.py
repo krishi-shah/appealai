@@ -40,7 +40,7 @@ class HugeRetriever(FakeRetriever):
             return self.policies
         return [hit(f"e{i}", f"Drugex evidence sentence {i}. " + "filler words " * 2000) for i in range(k)]
 
-    def won_cases(self, case_facts, *, k=3):
+    def won_cases(self, case_facts, *, k=3, exclude_keys=frozenset()):
         return [hit(f"W-{i}", "Won case facts. " * 600, "won_case") for i in range(k)]
 
 

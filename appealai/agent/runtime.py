@@ -10,6 +10,9 @@ from appealai.config import Settings
 from appealai.retrieval.embed import Embedder
 from appealai.retrieval.search import Hit, search_chunks, search_won_cases
 
+# A won case this similar to the input is the same case filed twice; showing it would leak the answer.
+NEAR_COPY_SIMILARITY = 0.97
+
 
 class PgRetriever:
     def __init__(self, settings: Settings):
@@ -24,11 +27,19 @@ class PgRetriever:
         with psycopg.connect(self.settings.database_url) as conn:
             return search_chunks(conn, query, qvec, k=k, source_types=source_types, rrf_k=self.settings.rrf_k)
 
-    def won_cases(self, case_facts: str, *, k: int = 3) -> list[Hit]:
+    def won_cases(
+        self, case_facts: str, *, k: int = 3, exclude_keys: frozenset[str] = frozenset()
+    ) -> list[Hit]:
         qvec = self.embedder.encode_queries([case_facts])[0]
         with psycopg.connect(self.settings.database_url) as conn:
             return search_won_cases(
-                conn, case_facts, qvec, exclude_keys=set(), k=k, rrf_k=self.settings.rrf_k
+                conn,
+                case_facts,
+                qvec,
+                exclude_keys=set(exclude_keys),
+                max_similarity=NEAR_COPY_SIMILARITY,
+                k=k,
+                rrf_k=self.settings.rrf_k,
             )
 
 
