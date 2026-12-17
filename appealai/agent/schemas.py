@@ -79,6 +79,8 @@ ProblemCode = Literal[
     "criterion_uncovered",
     "unsupported_number",
     "empty_letter",
+    "duplicate_claim",
+    "no_outside_evidence",
 ]
 
 

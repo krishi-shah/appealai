@@ -83,7 +83,8 @@ def test_required_criterion_not_addressed(store):
         quotes=[Quote(evidence_id="R1", quote="used fluticasone 250 mcg and budesonide")],
         criterion_ids=[],
     )
-    assert codes(verify(letter(claim), store, ["NCD_1_C1"])) == ["criterion_uncovered"]
+    # it also cites only case facts, which is its own problem
+    assert codes(verify(letter(claim), store, ["NCD_1_C1"])) == ["criterion_uncovered", "no_outside_evidence"]
 
 
 def test_criterion_counts_only_if_the_claim_cites_that_criterions_policy_text(store):
@@ -137,3 +138,23 @@ def test_same_number_in_another_form_is_supported(claim, evidence):
 )
 def test_a_different_number_is_not_supported(claim, evidence):
     assert supported(claim, [evidence]) != []
+
+
+def test_a_repeated_claim_is_flagged(store):
+    report = verify(
+        letter(good_claim(), good_claim(text=good_claim().text.upper() + "  ")), store, ["NCD_1_C1"]
+    )
+    assert codes(report) == ["duplicate_claim"]
+    assert report.problems[0].claim_index == 1
+
+
+def test_a_letter_citing_only_case_facts_is_flagged(store):
+    """Restating the case is not an appeal: at least one claim must cite policy, evidence or a won case."""
+    only_facts = good_claim(
+        text="The patient has used fluticasone and budesonide.",
+        evidence_ids=["R1"],
+        quotes=[Quote(evidence_id="R1", quote="used fluticasone 250 mcg and budesonide")],
+        criterion_ids=[],
+    )
+    report = verify(letter(only_facts), store, [])
+    assert codes(report) == ["no_outside_evidence"]

@@ -1,10 +1,18 @@
 """Deterministic checks on a drafted letter. No model is involved; these are what make a citation trustworthy."""
 
+import re
+
 from appealai.agent.evidence import EvidenceStore
 from appealai.agent.numbers import supported
 from appealai.agent.schemas import AppealLetter, Problem, VerificationReport
 
 MIN_QUOTE_CHARS = 15
+# R evidence restates the case; an appeal also needs policy (P), medical evidence (E) or a won case (W).
+OUTSIDE_KINDS = ("P", "E", "W")
+
+
+def _normalized(text: str) -> str:
+    return re.sub(r"[^a-z0-9]+", " ", text.lower()).strip()
 
 
 def verify(letter: AppealLetter, store: EvidenceStore, required_criteria: list[str]) -> VerificationReport:
@@ -15,10 +23,16 @@ def verify(letter: AppealLetter, store: EvidenceStore, required_criteria: list[s
 
     criterion_text = store.criterion_evidence()
     covered: set[str] = set()
+    seen: set[str] = set()
     for i, claim in enumerate(claims):
 
         def problem(code, message, i=i):  # type: ignore[no-untyped-def]
             problems.append(Problem(code=code, message=f"Claim {i + 1}: {message}", claim_index=i))
+
+        key = _normalized(claim.text)
+        if key in seen:
+            problem("duplicate_claim", "repeats an earlier claim.")
+        seen.add(key)
 
         for ev_id in sorted(set(claim.evidence_ids) | {q.evidence_id for q in claim.quotes}):
             if ev_id not in store:
@@ -52,6 +66,15 @@ def verify(letter: AppealLetter, store: EvidenceStore, required_criteria: list[s
         for crit in claim.criterion_ids:
             if set(criterion_text.get(crit, [])) & set(claim.evidence_ids):
                 covered.add(crit)
+
+    cited = {e for c in claims for e in c.evidence_ids if e in store}
+    if cited and not any(e.startswith(OUTSIDE_KINDS) for e in cited):
+        problems.append(
+            Problem(
+                code="no_outside_evidence",
+                message="The letter only restates the case: no claim cites policy, medical evidence or a won appeal.",
+            )
+        )
 
     for crit in required_criteria:
         if crit not in covered:
