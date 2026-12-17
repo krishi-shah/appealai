@@ -57,6 +57,6 @@ jobs:
       - run: helm lint deploy/helm/appealai
       - run: helm template appealai deploy/helm/appealai | ./kubeconform -strict -summary
       - run: |
-          for v in values-7b.yaml values-ci.yaml; do
+          for v in values-7b.yaml values-ci.yaml values-gpu.yaml; do
             helm template appealai deploy/helm/appealai -f deploy/helm/appealai/$v | ./kubeconform -strict -summary
           done

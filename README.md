@@ -71,6 +71,7 @@ uv run python -m appealai.retrieval.index won-cases
 The in cluster `ingest` CronJob is suspended and has not been run yet.
 
 For the 7B model, deploy with `make deploy VALUES=deploy/helm/appealai/values-7b.yaml`; that profile turns monitoring off to fit in 16 GB.
+With an NVIDIA GPU, `values-gpu.yaml` runs the 1.5B model on the card; the kind node needs GPU access first (see the file). It is untested on real hardware.
 
 `make teardown` deletes the cluster.
 

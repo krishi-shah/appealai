@@ -70,6 +70,10 @@ spec:
             - {{ $m.threads | quote }}
             - --cache-ram
             - {{ $m.cacheRamMiB | quote }}
+            {{- with $m.gpuLayers }}
+            - --n-gpu-layers
+            - {{ . | quote }}
+            {{- end }}
             - --jinja
             - --metrics
           ports:

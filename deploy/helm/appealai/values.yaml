@@ -25,6 +25,8 @@ modelServer:
   # MiB of old prompts llama.cpp keeps in RAM (its default is 8192). Above the pod's memory limit it
   # evicts the mapped model weights and generation slows about tenfold.
   cacheRamMiB: 256
+  # Layers to put on the GPU; 0 is CPU only. Set by values-gpu.yaml.
+  gpuLayers: 0
   storage: 3Gi
   resources:
     requests: { cpu: "2", memory: 2Gi }

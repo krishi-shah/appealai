@@ -256,3 +256,17 @@ def test_api_is_ready_only_when_its_dependencies_are():
     c = find(render(), "Deployment", "api")["spec"]["template"]["spec"]["containers"][0]
     assert c["readinessProbe"]["httpGet"]["path"] == "/readyz"
     assert c["livenessProbe"]["httpGet"]["path"] == "/healthz"
+
+
+def test_gpu_profile_offloads_layers_and_asks_for_one_gpu():
+    def server(*values: str) -> dict:
+        return find(render(*values), "Deployment", "model-server")["spec"]["template"]["spec"]["containers"][0]
+
+    cpu = server()
+    assert "--n-gpu-layers" not in cpu["args"]
+    assert "nvidia.com/gpu" not in cpu["resources"]["limits"]
+
+    gpu = server("-f", str(CHART / "values-gpu.yaml"))
+    assert gpu["args"][gpu["args"].index("--n-gpu-layers") + 1] == "99"
+    assert gpu["resources"]["limits"]["nvidia.com/gpu"] == 1
+    assert "server-cuda@sha256:" in gpu["image"]
