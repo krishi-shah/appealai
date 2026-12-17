@@ -26,3 +26,42 @@ modelServer:
   resources:
     requests: { cpu: "2", memory: 2Gi }
     limits: { cpu: "4", memory: 3Gi }
+
+images:
+  api: ghcr.io/krishi-shah/appealai-api:dev
+  ui: ghcr.io/krishi-shah/appealai-ui:dev
+  pullPolicy: IfNotPresent
+
+api:
+  resources:
+    requests: { cpu: 250m, memory: 512Mi }
+    limits: { cpu: "2", memory: 1536Mi }
+  autoscaling: { minReplicas: 1, maxReplicas: 3, cpuPercent: 70 }
+
+ui:
+  resources:
+    requests: { cpu: 50m, memory: 192Mi }
+    limits: { cpu: "1", memory: 512Mi }
+
+phoenix:
+  image: arizephoenix/phoenix:version-23.0.0-nonroot@sha256:6eba59bb762a36c217c526a07c0c4b6d44a01aa50f4f6bd61d2410ff119c937b
+  resources:
+    requests: { cpu: 50m, memory: 256Mi }
+    limits: { cpu: "1", memory: 768Mi }
+
+mlflow:
+  image: ghcr.io/mlflow/mlflow:v3.18.1@sha256:1e80413dc811c16a74a67d32092e144cd45b76bfb4fbabee23ea0d454b180607
+  storage: 2Gi
+  resources:
+    requests: { cpu: 50m, memory: 256Mi }
+    limits: { cpu: "1", memory: 768Mi }
+
+ingest:
+  schedule: "0 3 * * 0"
+  suspend: true
+  resources:
+    requests: { cpu: 500m, memory: 1Gi }
+    limits: { cpu: "4", memory: 3Gi }
+
+ingress:
+  host: appealai.localhost

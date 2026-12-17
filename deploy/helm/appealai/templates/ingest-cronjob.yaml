@@ -1,0 +1,34 @@
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: ingest
+  labels: {{- include "appealai.labels" . | nindent 4 }}
+spec:
+  schedule: {{ .Values.ingest.schedule | quote }}
+  suspend: {{ .Values.ingest.suspend }}
+  concurrencyPolicy: Forbid
+  jobTemplate:
+    spec:
+      backoffLimit: 1
+      template:
+        metadata:
+          labels: { app: ingest }
+        spec:
+          restartPolicy: Never
+          containers:
+            - name: ingest
+              image: {{ .Values.images.api }}
+              imagePullPolicy: {{ .Values.images.pullPolicy }}
+              command: [sh, -ec]
+              args:
+                - |
+                  python -m appealai.ingest.corpus --refresh
+                  python -m appealai.retrieval.index chunks
+              env:
+                {{- include "appealai.apiEnv" . | nindent 16 }}
+              resources: {{- toYaml .Values.ingest.resources | nindent 16 }}
+              volumeMounts:
+                - { name: data, mountPath: /data }
+          volumes:
+            - name: data
+              emptyDir: {}

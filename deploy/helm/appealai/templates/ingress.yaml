@@ -1,0 +1,19 @@
+{{- $host := .Values.ingress.host -}}
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: appealai
+  labels: {{- include "appealai.labels" . | nindent 4 }}
+spec:
+  rules:
+    {{- range $sub, $svc := dict "" (list "ui" 8501) "api." (list "api" 8000) "phoenix." (list "phoenix" 6006) "mlflow." (list "mlflow" 5000) }}
+    - host: {{ printf "%s%s" $sub $host }}
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: {{ index $svc 0 }}
+                port: { number: {{ index $svc 1 }} }
+    {{- end }}

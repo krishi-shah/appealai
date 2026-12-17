@@ -104,6 +104,8 @@ def create_app(deps_factory: Callable[[], Deps], max_input_chars: int | None = N
 def make_app() -> FastAPI:
     """Entry point for `uvicorn --factory appealai.api.main:make_app`."""
     from appealai.agent.runtime import build_deps
+    from appealai.tracing import setup_tracing
 
+    setup_tracing()
     deps = build_deps(get_settings())
     return create_app(lambda: deps)

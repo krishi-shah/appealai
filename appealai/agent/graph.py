@@ -17,6 +17,7 @@ from appealai.agent.verify import verify
 from appealai.ingest.demo_denials import requested_service
 from appealai.ingest.findings_splitter import sentences
 from appealai.retrieval.search import Hit
+from appealai.tracing import tracer
 
 MAX_DRAFTS = 2
 MAX_CRITERIA = 5
@@ -89,7 +90,8 @@ def guess_review_type(denial_letter: str) -> str:
 def _timed(name: str, fn):  # type: ignore[no-untyped-def]
     def run(state: State) -> dict[str, Any]:
         started = time.perf_counter()
-        out = fn(state)
+        with tracer.start_as_current_span(f"appeal.{name}"):
+            out = fn(state)
         timings = dict(state.get("timings", {}))
         timings[name] = timings.get(name, 0.0) + time.perf_counter() - started
         return {**out, "timings": timings}

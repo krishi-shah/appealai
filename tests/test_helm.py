@@ -76,3 +76,22 @@ def test_7b_profile_swaps_the_model_and_raises_memory():
     script = " ".join(spec["initContainers"][0]["command"] + spec["initContainers"][0].get("args", []))
     assert "00002-of-00002" in script
     assert spec["containers"][0]["resources"]["limits"]["memory"] == "7Gi"
+
+
+def test_api_scales_on_cpu_between_one_and_three_and_gets_the_database_url_from_the_secret():
+    docs = render()
+    hpa = find(docs, "HorizontalPodAutoscaler", "api")
+    assert (hpa["spec"]["minReplicas"], hpa["spec"]["maxReplicas"]) == (1, 3)
+    assert hpa["spec"]["metrics"][0]["resource"]["name"] == "cpu"
+    env = {e["name"]: e for e in find(docs, "Deployment", "api")["spec"]["template"]["spec"]["containers"][0]["env"]}
+    assert env["APPEALAI_DATABASE_URL"]["valueFrom"]["secretKeyRef"]["name"] == "appealai-secrets"
+    assert env["APPEALAI_LLM_BASE_URL"]["value"] == "http://model-server:8080/v1"
+
+
+def test_ingress_hosts_and_suspended_ingest_job():
+    docs = render()
+    hosts = {r["host"] for d in docs if d["kind"] == "Ingress" for r in d["spec"]["rules"]}
+    assert {"appealai.localhost", "api.appealai.localhost", "phoenix.appealai.localhost", "mlflow.appealai.localhost"} <= hosts
+    assert find(docs, "CronJob", "ingest")["spec"]["suspend"] is True
+    for name in ("ui", "phoenix", "mlflow"):
+        assert find(docs, "Deployment", name)
