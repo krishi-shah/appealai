@@ -2,6 +2,7 @@
 
 import re
 import time
+from collections.abc import Iterator
 from dataclasses import dataclass
 from typing import Any, Protocol, TypedDict
 
@@ -239,3 +240,13 @@ def finalize(state: State) -> AppealResult:
 def run_appeal(denial_letter: str, case_summary: str, deps: Deps) -> AppealResult:
     state = build_graph(deps).invoke({"denial_letter": denial_letter, "case_summary": case_summary})
     return finalize(state)  # type: ignore[arg-type]
+
+
+def stream_appeal(denial_letter: str, case_summary: str, deps: Deps) -> Iterator[str | AppealResult]:
+    """Yields each step name as it finishes, then the result."""
+    state: dict[str, Any] = {"denial_letter": denial_letter, "case_summary": case_summary}
+    for update in build_graph(deps).stream(state, stream_mode="updates"):
+        for step, changes in update.items():
+            state.update(changes or {})
+            yield step
+    yield finalize(state)  # type: ignore[arg-type]

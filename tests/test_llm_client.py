@@ -6,15 +6,23 @@ import pytest
 from appealai.agent.llm import DraftError, OpenAICompatibleClient
 from appealai.agent.schemas import AppealLetter
 
-GOOD = {"paragraphs": [{"claims": [{"text": "t", "evidence_ids": ["R1"], "quotes": [], "criterion_ids": []}]}]}
+GOOD = {
+    "paragraphs": [{"claims": [{"text": "t", "evidence_ids": ["R1"], "quotes": [], "criterion_ids": []}]}]
+}
 
 
 def client(content: str, finish: str = "stop", seen: list | None = None) -> OpenAICompatibleClient:
     def handler(request):
         if seen is not None:
             seen.append(json.loads(request.content))
-        return httpx.Response(200, json={"choices": [{"message": {"content": content}, "finish_reason": finish}],
-                                         "usage": {"completion_tokens": 9}, "timings": {"predicted_per_second": 4.5}})
+        return httpx.Response(
+            200,
+            json={
+                "choices": [{"message": {"content": content}, "finish_reason": finish}],
+                "usage": {"completion_tokens": 9},
+                "timings": {"predicted_per_second": 4.5},
+            },
+        )
 
     http = httpx.Client(base_url="http://model", transport=httpx.MockTransport(handler))
     return OpenAICompatibleClient("http://model", "m", client=http)

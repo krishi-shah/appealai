@@ -1,0 +1,109 @@
+"""HTTP API: draft an appeal, as one response or as a stream of steps."""
+
+import json
+import re
+import time
+from collections.abc import Callable, Iterator
+from typing import Any
+
+import httpx
+from fastapi import FastAPI, HTTPException
+from fastapi.responses import PlainTextResponse, StreamingResponse
+from prometheus_client import generate_latest
+from pydantic import BaseModel
+
+from appealai.agent.graph import AppealResult, Deps, run_appeal, stream_appeal
+from appealai.api.metrics import Metrics
+from appealai.config import get_settings
+
+DISCLAIMER = "Research demo. This is not medical, legal or insurance advice."
+_DENIAL_WORDS = re.compile(
+    r"\b(den(y|ied|ial|ies)|not (be )?(approved|covered|authorized)|unable to (approve|cover|authorize)"
+    r"|not medically necessary|experimental|investigational|adverse (benefit )?determination)\b",
+    re.I,
+)
+
+
+class AppealRequest(BaseModel):
+    denial_letter: str
+    case_summary: str
+
+
+def check_input(req: AppealRequest, max_chars: int) -> None:
+    if not req.denial_letter.strip():
+        raise HTTPException(422, "The denial letter is empty.")
+    if not req.case_summary.strip():
+        raise HTTPException(422, "The case summary is empty.")
+    for name, text in (("denial letter", req.denial_letter), ("case summary", req.case_summary)):
+        if len(text) > max_chars:
+            raise HTTPException(
+                422,
+                f"The {name} is too long ({len(text):,} characters; the limit is {max_chars:,}). Shorten it.",
+            )
+    if not _DENIAL_WORDS.search(req.denial_letter):
+        raise HTTPException(
+            422, "The text does not look like a denial letter: it never says the claim was denied."
+        )
+
+
+def create_app(deps_factory: Callable[[], Deps], max_input_chars: int | None = None) -> FastAPI:
+    app = FastAPI(title="AppealAI", description=DISCLAIMER)
+    metrics = Metrics()
+    limit = max_input_chars or get_settings().max_input_chars
+
+    def record(result: AppealResult, deps: Deps, started: float) -> dict[str, Any]:
+        metrics.latency.observe(time.perf_counter() - started)
+        metrics.appeals.labels("verified" if result.verification.passed else "unverified").inc()
+        for p in result.verification.problems:
+            metrics.verifier_failures.labels(p.code).inc()
+        tps = getattr(deps.llm, "last_usage", {}).get("predicted_per_second")
+        if tps:
+            metrics.tokens_per_second.set(tps)
+        return {**result.model_dump(), "disclaimer": DISCLAIMER}
+
+    @app.get("/healthz")
+    def healthz() -> dict[str, str]:
+        return {"status": "ok"}
+
+    @app.get("/metrics")
+    def prometheus() -> PlainTextResponse:
+        return PlainTextResponse(generate_latest(metrics.registry).decode())
+
+    @app.post("/v1/appeals")
+    def draft(req: AppealRequest) -> dict[str, Any]:
+        check_input(req, limit)
+        deps, started = deps_factory(), time.perf_counter()
+        try:
+            result = run_appeal(req.denial_letter, req.case_summary, deps)
+        except (httpx.TransportError, httpx.HTTPStatusError) as e:
+            metrics.appeals.labels("error").inc()
+            raise HTTPException(503, f"The model server is not reachable: {e.__class__.__name__}") from e
+        return record(result, deps, started)
+
+    @app.post("/v1/appeals/stream")
+    def draft_stream(req: AppealRequest) -> StreamingResponse:
+        check_input(req, limit)
+        deps, started = deps_factory(), time.perf_counter()
+
+        def events() -> Iterator[str]:
+            try:
+                for item in stream_appeal(req.denial_letter, req.case_summary, deps):
+                    if isinstance(item, str):
+                        yield f"data: {json.dumps({'type': 'step', 'step': item})}\n\n"
+                    else:
+                        yield f"data: {json.dumps({'type': 'result', 'result': record(item, deps, started)})}\n\n"
+            except (httpx.TransportError, httpx.HTTPStatusError):
+                metrics.appeals.labels("error").inc()
+                yield f"data: {json.dumps({'type': 'error', 'detail': 'The model server is not reachable.'})}\n\n"
+
+        return StreamingResponse(events(), media_type="text/event-stream")
+
+    return app
+
+
+def make_app() -> FastAPI:
+    """Entry point for `uvicorn --factory appealai.api.main:make_app`."""
+    from appealai.agent.runtime import build_deps
+
+    deps = build_deps(get_settings())
+    return create_app(lambda: deps)
