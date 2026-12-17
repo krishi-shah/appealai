@@ -72,6 +72,7 @@ The in cluster `ingest` CronJob is suspended and has not been run yet.
 
 For the 7B model, deploy with `make deploy VALUES=deploy/helm/appealai/values-7b.yaml`; that profile turns monitoring off to fit in 16 GB.
 With an NVIDIA GPU, `values-gpu.yaml` runs the 1.5B model on the card; the kind node needs GPU access first (see the file). It is untested on real hardware.
+Images built from `main` are published as `ghcr.io/krishi-shah/appealai-api` and `ghcr.io/krishi-shah/appealai-ui` (tags `main` and the commit SHA); to use them instead of building, set `images.api`, `images.ui` and `images.pullPolicy=IfNotPresent` in your values.
 
 `make teardown` deletes the cluster.
 
