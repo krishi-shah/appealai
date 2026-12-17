@@ -65,3 +65,8 @@ def test_embeddings_are_unit_length_and_queries_get_the_prefix(monkeypatch):
     assert q.shape == p.shape == (1, 384)
     assert np.allclose(np.linalg.norm(q, axis=1), 1, atol=1e-3)
     assert seen == [QUERY_PREFIX + "knee brace", "A knee brace supports the joint."]
+
+
+def test_chunk_text_uses_plain_quotes_and_dashes():
+    [c] = chunk_document(doc([Section(name="", text="The plan\u2019s rule \u2013 see &amp; note.")]))
+    assert c.text == "The plan's rule - see & note."

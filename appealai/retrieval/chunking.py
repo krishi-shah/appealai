@@ -6,6 +6,7 @@ from pydantic import BaseModel
 
 from appealai.ingest.documents import Document
 from appealai.ingest.findings_splitter import sentences
+from appealai.ingest.imr import clean_text
 
 # About 400 tokens for BGE's word piece tokenizer.
 MAX_WORDS = 300
@@ -23,7 +24,8 @@ class Chunk(BaseModel):
 
 
 def normalize(text: str) -> str:
-    return " ".join(text.split())
+    """Same cleanup as the case text: plain quotes and dashes, entities decoded, single spaces."""
+    return clean_text(text)
 
 
 def _pieces(text: str) -> list[str]:
