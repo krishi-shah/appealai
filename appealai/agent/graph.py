@@ -22,6 +22,8 @@ from appealai.tracing import tracer
 
 MAX_DRAFTS = 2
 MAX_CRITERIA = 5
+# Policy passages without criterion ids (HICRIC) are cited as P evidence but not checked as criteria.
+MAX_POLICY_PASSAGES = 3
 EVIDENCE_SOURCES = ["guideline", "pubmed", "fda_label", "regulation"]
 
 
@@ -69,6 +71,7 @@ class State(TypedDict, total=False):
     overturn_probability: float | None
     query: str
     criteria: dict[str, str]
+    policies: list[Hit]
     store: EvidenceStore
     letter: AppealLetter | None
     report: VerificationReport
@@ -124,10 +127,14 @@ def build_graph(deps: Deps):  # type: ignore[no-untyped-def]
     def plan(state: State) -> dict[str, Any]:
         query = policy_query(state["case_summary"])
         hits = deps.retriever.search(query, source_types=["coverage_policy"], k=8)
-        criteria = {
-            h.criterion_id: h.text for h in hits if h.criterion_id and h.score >= deps.criterion_min_score
+        relevant = [h for h in hits if h.score >= deps.criterion_min_score]
+        criteria = {h.criterion_id: h.text for h in relevant if h.criterion_id}
+        policies = [h for h in relevant if not h.criterion_id][:MAX_POLICY_PASSAGES]
+        return {
+            "query": query,
+            "criteria": dict(list(criteria.items())[:MAX_CRITERIA]),
+            "policies": policies,
         }
-        return {"query": query, "criteria": dict(list(criteria.items())[:MAX_CRITERIA])}
 
     def retrieve(state: State) -> dict[str, Any]:
         store = EvidenceStore()
@@ -146,6 +153,10 @@ def build_graph(deps: Deps):  # type: ignore[no-untyped-def]
             text = trim(text)
             if budget.take(text):
                 store.add("P", text, {"criterion_id": cid}, criterion_id=cid)
+        for h in state.get("policies", []):
+            text = trim(h.text)
+            if budget.take(text):
+                store.add("P", text, {"chunk_id": h.chunk_id, "header": h.header, "url": h.url})
         query = evidence_query(state["query"], state["review_type"])
         evidence = deps.retriever.search(query, source_types=EVIDENCE_SOURCES, k=6)
         won = deps.retriever.won_cases(state["case_summary"], k=3)

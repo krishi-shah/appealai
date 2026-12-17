@@ -169,3 +169,24 @@ def test_draft_sends_a_schema_that_allows_only_the_evidence_ids_in_the_prompt():
     run_appeal(DENIAL, SUMMARY, Deps(llm=llm, retriever=FakeRetriever()))
     allowed = llm.schemas[0]["$defs"]["Claim"]["properties"]["evidence_ids"]["items"]["enum"]
     assert "E1" in allowed and "R2" in allowed and "E2" not in allowed
+
+
+HICRIC_POLICY = "Drugex is covered for adults with moderate disease after failure of methotrexate."
+
+
+def test_policy_text_without_criterion_ids_is_cited_as_p_evidence():
+    """HICRIC policies have no criterion ids; they still reach the letter as P evidence, unchecked as criteria."""
+    policies = [hit(f"hicric-{i}", f"{HICRIC_POLICY} Section {i}.", "coverage_policy") for i in range(5)]
+    claim = Claim(
+        text="The plan's policy covers Drugex after methotrexate failure.",
+        evidence_ids=["P1"],
+        quotes=[Quote(evidence_id="P1", quote="covered for adults with moderate disease")],
+    )
+    llm = ScriptedLLM(good_letter([claim]))
+    result = run_appeal(DENIAL, SUMMARY, Deps(llm=llm, retriever=FakeRetriever(policies)))
+    user = llm.prompts[0][1]["content"]
+    assert f"[P1] {HICRIC_POLICY} Section 0." in user
+    assert "[P3]" in user and "[P4]" not in user  # at most 3 policy passages
+    assert "P1" in llm.schemas[0]["$defs"]["Claim"]["properties"]["evidence_ids"]["items"]["enum"]
+    assert result.verification.passed, result.verification.problems
+    assert result.verification.criteria_required == []
