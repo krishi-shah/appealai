@@ -65,3 +65,8 @@ ingest:
 
 ingress:
   host: appealai.localhost
+
+networkPolicy:
+  enabled: true
+  ingressNamespace: traefik
+  monitoringNamespace: monitoring

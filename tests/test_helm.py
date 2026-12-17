@@ -120,3 +120,59 @@ def test_mlflow_runs_without_the_job_executor():
     container = mlflow["spec"]["template"]["spec"]["containers"][0]
     env = {e["name"]: e["value"] for e in container.get("env", [])}
     assert env.get("MLFLOW_SERVER_ENABLE_JOB_EXECUTION") == "false"
+
+
+def _allowed_apps(policy: dict) -> set[str]:
+    """App labels of same-namespace pods a policy lets in."""
+    apps: set[str] = set()
+    for rule in policy["spec"].get("ingress", []):
+        for peer in rule.get("from", []):
+            sel = peer.get("podSelector", {})
+            if "namespaceSelector" in peer:
+                continue
+            apps.update(sel.get("matchLabels", {}).values())
+            for expr in sel.get("matchExpressions", []):
+                apps.update(expr["values"])
+    return apps
+
+
+def _policy_for(docs: list[dict], app: str) -> dict:
+    matches = [
+        d
+        for d in docs
+        if d["kind"] == "NetworkPolicy" and d["spec"]["podSelector"].get("matchLabels", {}).get("app") == app
+    ]
+    assert len(matches) == 1, f"expected one policy for {app}"
+    return matches[0]
+
+
+def test_namespace_denies_all_ingress_by_default():
+    docs = render()
+    deny = [d for d in docs if d["kind"] == "NetworkPolicy" and d["spec"]["podSelector"] == {}]
+    assert len(deny) == 1
+    assert deny[0]["spec"]["policyTypes"] == ["Ingress"] and not deny[0]["spec"].get("ingress")
+
+
+def test_only_api_and_jobs_reach_postgres_and_the_model_server():
+    docs = render()
+    assert _allowed_apps(_policy_for(docs, "postgres")) == {"api", "ingest", "eval"}
+    assert _allowed_apps(_policy_for(docs, "model-server")) == {"api", "eval"}
+
+
+def test_ui_reaches_only_the_api_and_traefik_reaches_the_web_apps():
+    docs = render()
+    for app in ("postgres", "model-server", "phoenix", "mlflow"):
+        assert "ui" not in _allowed_apps(_policy_for(docs, app))
+    assert "ui" in _allowed_apps(_policy_for(docs, "api"))
+    for app in ("api", "ui", "phoenix", "mlflow"):
+        namespaces = [
+            peer["namespaceSelector"]["matchLabels"]["kubernetes.io/metadata.name"]
+            for rule in _policy_for(docs, app)["spec"]["ingress"]
+            for peer in rule["from"]
+            if "namespaceSelector" in peer
+        ]
+        assert "traefik" in namespaces, app
+
+
+def test_network_policies_can_be_turned_off():
+    assert not [d for d in render("--set", "networkPolicy.enabled=false") if d["kind"] == "NetworkPolicy"]

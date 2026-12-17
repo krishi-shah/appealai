@@ -1,0 +1,52 @@
+{{- if .Values.networkPolicy.enabled }}
+{{- $ingressNs := .Values.networkPolicy.ingressNamespace }}
+{{- $monitoringNs := .Values.networkPolicy.monitoringNamespace }}
+{{- /* app => [allowed app labels in this namespace, port, also from ingress, also from monitoring] */}}
+{{- $rules := dict
+  "postgres" (list (list "api" "ingest" "eval") 5432 false false)
+  "model-server" (list (list "api" "eval") 8080 false false)
+  "api" (list (list "ui" "eval") 8000 true true)
+  "ui" (list (list) 8501 true false)
+  "phoenix" (list (list "api") 6006 true false)
+  "mlflow" (list (list) 5000 true false)
+}}
+# Nothing gets in unless a policy below allows it.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: default-deny-ingress
+  labels: {{- include "appealai.labels" . | nindent 4 }}
+spec:
+  podSelector: {}
+  policyTypes: [Ingress]
+{{- range $app := keys $rules | sortAlpha }}
+{{- $r := get $rules $app }}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-{{ $app }}
+  labels: {{- include "appealai.labels" $ | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels: { app: {{ $app }} }
+  policyTypes: [Ingress]
+  ingress:
+    - ports:
+        - { protocol: TCP, port: {{ index $r 1 }} }
+      from:
+        {{- with index $r 0 }}
+        - podSelector:
+            matchExpressions:
+              - { key: app, operator: In, values: [{{ join ", " . }}] }
+        {{- end }}
+        {{- if index $r 2 }}
+        - namespaceSelector:
+            matchLabels: { kubernetes.io/metadata.name: {{ $ingressNs }} }
+        {{- end }}
+        {{- if index $r 3 }}
+        - namespaceSelector:
+            matchLabels: { kubernetes.io/metadata.name: {{ $monitoringNs }} }
+        {{- end }}
+{{- end }}
+{{- end }}
