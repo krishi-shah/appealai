@@ -59,7 +59,7 @@ def chunk_document(doc: Document) -> list[Chunk]:
     chunks: list[Chunk] = []
     for si, section in enumerate(doc.sections):
         header = " | ".join(p for p in (doc.source_type, doc.title, section.name) if p)
-        texts = [(None, t) for t in _pack(_pieces(section.text))]
+        texts: list[tuple[str | None, str]] = [(None, t) for t in _pack(_pieces(section.text))]
         texts += [(c.id, normalize(c.text)) for c in section.criteria]
         for ci, (criterion_id, text) in enumerate(texts):
             chunks.append(
