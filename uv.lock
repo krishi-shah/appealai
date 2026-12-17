@@ -86,6 +86,7 @@ dev = [
 ]
 evals = [
     { name = "numpy" },
+    { name = "pyyaml" },
     { name = "scikit-learn" },
 ]
 ingest = [
@@ -127,6 +128,7 @@ dev = [
 ]
 evals = [
     { name = "numpy", specifier = ">=1.26,<3" },
+    { name = "pyyaml", specifier = ">=6" },
     { name = "scikit-learn", specifier = ">=1.5" },
 ]
 ingest = [{ name = "pyarrow", specifier = ">=17" }]

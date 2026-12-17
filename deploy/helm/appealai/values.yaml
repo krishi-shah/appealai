@@ -63,6 +63,12 @@ ingest:
     requests: { cpu: 500m, memory: 1Gi }
     limits: { cpu: "4", memory: 3Gi }
 
+eval:
+  schedule: "0 4 1 1 *"  # never runs on its own; suspended, started by `make smoke`
+  resources:
+    requests: { cpu: 250m, memory: 1Gi }
+    limits: { cpu: "2", memory: 2Gi }
+
 ingress:
   host: appealai.localhost
 

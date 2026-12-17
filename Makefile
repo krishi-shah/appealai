@@ -8,7 +8,7 @@ TRAEFIK_VERSION := 43.3.0
 METRICS_SERVER_VERSION := 3.14.0
 VALUES ?= deploy/helm/appealai/values.yaml
 
-.PHONY: install lint format test cluster secrets deploy db-forward teardown check-leakage images baselines
+.PHONY: install lint format test cluster secrets deploy db-forward teardown check-leakage images baselines smoke
 
 MLFLOW_TRACKING_URI ?= http://localhost:5000
 
@@ -48,6 +48,16 @@ teardown:
 
 check-leakage:  ## fail if outcome words are left in any case facts
 	uv run python -m appealai.ingest.splits check-leakage
+
+smoke:  ## run the smoke eval and quality gate in the cluster; fails if the gate fails
+	$(KUBECTL) -n $(NS) delete job eval-smoke --ignore-not-found
+	$(KUBECTL) -n $(NS) create job eval-smoke --from=cronjob/eval
+	for i in $$(seq 1 360); do \
+		s=$$($(KUBECTL) -n $(NS) get job eval-smoke -o jsonpath='{.status.succeeded}{.status.failed}'); \
+		[ -n "$$s" ] && break; sleep 15; \
+	done
+	$(KUBECTL) -n $(NS) logs job/eval-smoke --tail=-1
+	[ "$$($(KUBECTL) -n $(NS) get job eval-smoke -o jsonpath='{.status.succeeded}')" = "1" ]
 
 # Python on Windows cannot resolve *.localhost, so reach MLflow through a port forward first:
 #   kubectl -n appealai port-forward svc/mlflow 5000:5000

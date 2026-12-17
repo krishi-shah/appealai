@@ -1,0 +1,38 @@
+# The smoke eval, run on demand with `make smoke`: 10 validation cases, then the quality gate.
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: eval
+  labels: {{- include "appealai.labels" . | nindent 4 }}
+spec:
+  schedule: {{ .Values.eval.schedule | quote }}
+  suspend: true
+  concurrencyPolicy: Forbid
+  jobTemplate:
+    spec:
+      backoffLimit: 0
+      template:
+        metadata:
+          labels: { app: eval }
+        spec:
+          enableServiceLinks: false
+          restartPolicy: Never
+          containers:
+            - name: eval
+              image: {{ .Values.images.api }}
+              imagePullPolicy: {{ .Values.images.pullPolicy }}
+              workingDir: /data
+              command: [sh, -ec]
+              args:
+                - |
+                  python -m evals.run_eval --system base_rag --suite smoke --model {{ (index .Values.modelServer.model.files 0).name }}
+                  cat reports/results.md
+                  python -m evals.check_thresholds
+              env:
+                {{- include "appealai.apiEnv" . | nindent 16 }}
+              resources: {{- toYaml .Values.eval.resources | nindent 16 }}
+              volumeMounts:
+                - { name: data, mountPath: /data }
+          volumes:
+            - name: data
+              emptyDir: {}

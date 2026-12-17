@@ -220,3 +220,17 @@ def test_grafana_skips_alerting_and_has_time_to_start():
     assert env["GF_UNIFIED_ALERTING_ENABLED"] == "false"
     probe = c["startupProbe"]
     assert probe["failureThreshold"] * probe["periodSeconds"] >= 600
+
+
+def test_eval_job_runs_the_smoke_suite_then_the_quality_gate():
+    cron = find(render(), "CronJob", "eval")
+    assert cron["spec"]["suspend"] is True
+    pod = cron["spec"]["jobTemplate"]["spec"]["template"]
+    assert pod["metadata"]["labels"]["app"] == "eval"  # the label the network policies allow
+    c = pod["spec"]["containers"][0]
+    script = " ".join(c["args"])
+    assert "evals.run_eval --system base_rag --suite smoke" in script
+    assert "--model qwen2.5-1.5b-instruct-q4_k_m.gguf" in script
+    assert script.index("run_eval") < script.index("evals.check_thresholds")
+    assert c["workingDir"] == "/data"
+    assert pod["spec"]["enableServiceLinks"] is False
