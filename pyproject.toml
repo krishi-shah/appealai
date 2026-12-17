@@ -22,6 +22,9 @@ evals = [
     "numpy>=1.26,<3",
     "scikit-learn>=1.5",
 ]
+ingest = [
+    "pyarrow>=17",
+]
 
 [tool.hatch.build.targets.wheel]
 packages = ["appealai", "evals"]
