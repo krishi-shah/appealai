@@ -33,6 +33,10 @@ evals = [
     "pyyaml>=6",
     "scikit-learn>=1.5",
 ]
+bertscore = [
+    "bert-score>=0.3.13",
+    "torch>=2.4",
+]
 ingest = [
     "pyarrow>=17",
 ]
@@ -66,3 +70,12 @@ markers = [
     "helm: needs the helm binary",
     "slow: downloads a model",
 ]
+
+# BERTScore runs on CPU; the default PyPI torch for Linux bundles CUDA (about 2 GB more).
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true
+
+[tool.uv.sources]
+torch = { index = "pytorch-cpu" }

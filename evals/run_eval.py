@@ -183,8 +183,9 @@ def render_results(results: dict[str, Any]) -> str:
             f"## Suite: {suite}",
             "",
             "| System | Model | Cases | Citation validity | Unsupported claims | Criteria coverage "
-            "| First draft pass | Pass after retry | Point recall | Judge (mean of 4) | p50 latency (s) | Tokens/s |",
-            "|---|---|---|---|---|---|---|---|---|---|---|---|",
+            "| First draft pass | Pass after retry | Point recall | BERTScore F1 | Judge (mean of 4) "
+            "| p50 latency (s) | Tokens/s |",
+            "|---|---|---|---|---|---|---|---|---|---|---|---|---|",
         ]
         for name, entry in systems.items():
             m, j = entry["metrics"], entry.get("judge")
@@ -196,7 +197,9 @@ def render_results(results: dict[str, Any]) -> str:
                 f"| {name} | {entry['model']} | {m['n_cases']} | {_ci(m['citation_validity'])} "
                 f"| {_ci(m['unsupported_claim_rate'])} | {_ci(m['criteria_coverage'])} "
                 f"| {_ci(m['first_draft_pass_rate'])} | {_ci(m['verifier_pass_rate'])} "
-                f"| {_f(j.get('point_recall_all')) if j else 'not run'} | {_f(judge_mean) if j else 'not run'} "
+                f"| {_f(j.get('point_recall_all')) if j else 'not run'} "
+                f"| {_ci(m['bertscore_f1']) if m.get('bertscore_f1') else 'not run'} "
+                f"| {_f(judge_mean) if j else 'not run'} "
                 f"| {_f(m['latency_p50_s'], '.0f')} | {_f(m['tokens_per_second_mean'], '.1f')} |"
             )
         out += [
@@ -211,7 +214,8 @@ def render_results(results: dict[str, Any]) -> str:
                 out.append(f"* {name}: about ${usd:.2f}, assuming {LAPTOP_WATTS} W and ${USD_PER_KWH}/kWh")
         out.append("")
     out += [
-        'Judge metrics show "not run" until a judge server (Phi-4) is configured. BERTScore is not computed yet.',
+        'Judge metrics show "not run" until a judge server (Phi-4) is configured. BERTScore (roberta-large, '
+        'rescaled, 0 is about unrelated text) shows "not run" unless run with --bertscore.',
         "",
     ]
     return "\n".join(out)
@@ -229,6 +233,9 @@ def main() -> None:
     parser.add_argument("--suite", choices=["smoke", "full"], required=True)
     parser.add_argument("--model", required=True, help="the weights being served, recorded in the results")
     parser.add_argument("--freeze", action="store_true", help="write evals/datasets/writer_test.txt and exit")
+    parser.add_argument(
+        "--bertscore", action="store_true", help="also score drafts with BERTScore (needs --group bertscore)"
+    )
     args = parser.parse_args()
     settings = get_settings()
 
@@ -257,6 +264,11 @@ def main() -> None:
     rows = run_system(
         cases, Deps(llm=llm, retriever=retriever), ROWS_DIR / args.suite / f"{args.system}.jsonl"
     )
+
+    if args.bertscore:
+        from evals.bertscore import add_bertscore, default_scorer
+
+        add_bertscore(rows, {c.key: c.reviewer_reasoning for c in cases}, default_scorer())
 
     judge_result = None
     if settings.eval_judge_base_url:

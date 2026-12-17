@@ -260,7 +260,9 @@ def test_api_is_ready_only_when_its_dependencies_are():
 
 def test_gpu_profile_offloads_layers_and_asks_for_one_gpu():
     def server(*values: str) -> dict:
-        return find(render(*values), "Deployment", "model-server")["spec"]["template"]["spec"]["containers"][0]
+        return find(render(*values), "Deployment", "model-server")["spec"]["template"]["spec"]["containers"][
+            0
+        ]
 
     cpu = server()
     assert "--n-gpu-layers" not in cpu["args"]

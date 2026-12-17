@@ -89,6 +89,9 @@ def aggregate(rows: Sequence[dict[str, Any]], n_boot: int = 1000, seed: int = 0)
         ),
         "first_draft_pass_rate": _with_ci(rows, lambda rs: _mean(rs, "first_draft_pass"), n_boot, seed),
         "verifier_pass_rate": _with_ci(rows, lambda rs: _mean(rs, "passed"), n_boot, seed),
+        "bertscore_f1": _with_ci(rows, lambda rs: _mean(rs, "bertscore_f1"), n_boot, seed)
+        if rows and all("bertscore_f1" in r for r in rows)
+        else None,
         "latency_p50_s": float(np.percentile(latencies, 50)) if rows else None,
         "latency_p95_s": float(np.percentile(latencies, 95)) if rows else None,
         "tokens_per_second_mean": float(np.mean(speeds)) if speeds else None,
