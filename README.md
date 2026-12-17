@@ -86,7 +86,7 @@ Training runs on free Kaggle GPUs. The notebooks and scripts in `training/` are 
 | HICRIC (`Persius/hicric`) | Coverage policies, regulations, guidelines | CC BY SA 4.0 |
 | PubMed | Review and guideline abstracts | NCBI terms; used locally, not redistributed |
 | openFDA | Drug label indications | CC0 1.0 |
-| CMS Medicare Coverage Database | Policy criteria | Not used yet: downloading requires accepting AMA and ADA license agreements |
+| CMS Medicare Coverage Database | Not used | Skipped: downloading requires accepting AMA and ADA license agreements |
 
 Every model and service license is in [docs/licenses.md](docs/licenses.md). The models used for training data must allow training on their outputs; no Claude, GPT or Gemini output is used.
 
@@ -96,7 +96,7 @@ Every model and service license is in [docs/licenses.md](docs/licenses.md). The 
 * The reviewer wrote the case facts knowing the outcome, so outcome prediction from those facts overstates what a real summary would give ([data card](docs/data_card.md)).
 * The overturn rate rose from 47% (to 2020) to 68% (2023 on), so probabilities drift; the classifier report shows calibration before and after correction.
 * Demo denial letters are synthetic: generated from IMR case facts with fictional insurers.
-* Policy criteria come only from CMS, which is not loaded, so criteria coverage is currently reported as not applicable.
+* **No policy criteria (known gap).** Numbered coverage criteria would come from Medicare NCDs and LCDs in the CMS Medicare Coverage Database, which this project does not use because downloading it requires accepting the AMA and ADA license agreements. The HICRIC coverage policies in the index have no criterion ids, and today the writer uses policy text only through criteria, so those policies never reach a letter: letters cite case facts, medical evidence and won appeals, and criteria coverage is always reported as not applicable.
 * Evaluation will use a model judge (Phi-4), which has its own biases; agreement with a human will be reported beside it.
 * On a laptop CPU the 1.5B model takes about 3 minutes per draft.
 * On Windows, Python cannot resolve `*.localhost` names (browsers and curl can), so scripts reach cluster services through `kubectl port-forward`.

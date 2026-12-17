@@ -8,7 +8,7 @@ Checked before first use. "Pending" means the source is not used, or nothing der
 |---|---|---|
 | California DMHC, IMR Determinations Trend | The portal lists no license id, only "Terms of Use" | **Pending** review of the terms. Used locally. No case text, derived data or trained weights are published |
 | HICRIC corpus and appeals benchmark (`Persius/hicric`, `Persius/imr-appeals`) | CC BY SA 4.0 | Attribution and share alike apply to anything derived from it |
-| CMS Medicare Coverage Database | Download page requires accepting AMA (CPT) and ADA (CDT) agreements | **Pending** acceptance by the project owner. Not used |
+| CMS Medicare Coverage Database | Download page requires accepting AMA (CPT) and ADA (CDT) agreements | **Not used.** The project owner chose not to accept these agreements; nothing from CMS is downloaded |
 | PubMed abstracts | NCBI terms; some abstracts are under publisher copyright | Local retrieval only, never redistributed |
 | openFDA drug labels | CC0 1.0, with exceptions noted by openFDA | Local retrieval |
 

@@ -34,7 +34,7 @@ flowchart TD
 ```
 
 * **classify** uses the trained classifier when one is configured; otherwise it reads the review type from the denial letter's wording.
-* **plan** searches coverage policies with the requested service (`policy_query`) and keeps up to 5 criteria. Criterion ids come only from CMS policies, which are not loaded yet (see Limits in the README), so today no criteria are found and coverage is reported as not applicable.
+* **plan** searches coverage policies with the requested service (`policy_query`) and keeps up to 5 criteria. Criterion ids would come only from CMS policies, which the project does not use (a known gap, see Limits in the README), so no criteria are found and coverage is reported as not applicable.
 * **retrieve** builds the evidence list. Case facts (R) always go in. The denial's reason sentences, policy criteria (P), and then medical evidence (E) and won appeals (W) alternate in rank order until the prompt budget runs out. Each item is cut to at most 1,500 characters at a sentence end, so it stays an exact prefix of its source and quotes still match.
 * **draft** asks the model for JSON. The schema is built for each request: evidence ids must be ones in that request's list, and every list and string has a maximum size (`appealai/agent/schemas.py::letter_schema`). Without these bounds the base 1.5B model once listed `E1` to `E351` in one claim until it ran out of tokens.
 * **verify** is plain code (`appealai/agent/verify.py`). It fails a letter for: unknown evidence ids; claims without an exact quote of at least 15 characters from evidence they cite; numbers, dates or codes not in the cited evidence; required criteria no claim covers; repeated claims; and letters that cite only the case facts.
