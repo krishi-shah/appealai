@@ -1,4 +1,4 @@
-# Qwen2.5 7B on CPU. Turn monitoring off with this profile on a 16 GB laptop.
+# Qwen2.5 7B on CPU. Monitoring is off so the profile fits a 16 GB laptop.
 modelServer:
   model:
     repo: Qwen/Qwen2.5-7B-Instruct-GGUF
@@ -12,3 +12,5 @@ modelServer:
   resources:
     requests: { cpu: "3", memory: 5Gi }
     limits: { cpu: "6", memory: 7Gi }
+monitoring:
+  enabled: false

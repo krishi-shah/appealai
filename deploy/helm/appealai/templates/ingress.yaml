@@ -1,4 +1,6 @@
 {{- $host := .Values.ingress.host -}}
+{{- $hosts := dict "" (list "ui" 8501) "api." (list "api" 8000) "phoenix." (list "phoenix" 6006) "mlflow." (list "mlflow" 5000) -}}
+{{- if .Values.monitoring.enabled }}{{ $_ := set $hosts "grafana." (list "grafana" 3000) }}{{ end -}}
 apiVersion: networking.k8s.io/v1
 kind: Ingress
 metadata:
@@ -6,7 +8,7 @@ metadata:
   labels: {{- include "appealai.labels" . | nindent 4 }}
 spec:
   rules:
-    {{- range $sub, $svc := dict "" (list "ui" 8501) "api." (list "api" 8000) "phoenix." (list "phoenix" 6006) "mlflow." (list "mlflow" 5000) }}
+    {{- range $sub, $svc := $hosts }}
     - host: {{ printf "%s%s" $sub $host }}
       http:
         paths:

@@ -70,3 +70,18 @@ networkPolicy:
   enabled: true
   ingressNamespace: traefik
   monitoringNamespace: monitoring
+
+# Small Prometheus and Grafana (grafana.appealai.localhost). Off in values-7b.yaml.
+monitoring:
+  enabled: true
+  prometheus:
+    image: prom/prometheus:v3.17.0@sha256:a6f2ddb4d32d78318cb4b13444db5bc15121785be19b74599ae1067a9a20761c
+    retention: 2d
+    resources:
+      requests: { cpu: 50m, memory: 128Mi }
+      limits: { cpu: 500m, memory: 384Mi }
+  grafana:
+    image: grafana/grafana:11.6.16@sha256:d67af92050b8d93b393dc741864752a69c9da1ffa39c1bb9af49ad5d9e47d2c3
+    resources:
+      requests: { cpu: 50m, memory: 128Mi }
+      limits: { cpu: "1", memory: 384Mi }

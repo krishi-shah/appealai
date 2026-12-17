@@ -5,11 +5,15 @@
 {{- $rules := dict
   "postgres" (list (list "api" "ingest" "eval") 5432 false false)
   "model-server" (list (list "api" "eval") 8080 false false)
-  "api" (list (list "ui" "eval") 8000 true true)
+  "api" (list (list "ui" "eval" "prometheus") 8000 true true)
   "ui" (list (list) 8501 true false)
   "phoenix" (list (list "api") 6006 true false)
   "mlflow" (list (list) 5000 true false)
 }}
+{{- if .Values.monitoring.enabled }}
+{{- $_ := set $rules "prometheus" (list (list "grafana") 9090 false false) }}
+{{- $_ := set $rules "grafana" (list (list) 3000 true false) }}
+{{- end }}
 # Nothing gets in unless a policy below allows it.
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy

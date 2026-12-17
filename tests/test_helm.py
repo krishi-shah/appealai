@@ -176,3 +176,47 @@ def test_ui_reaches_only_the_api_and_traefik_reaches_the_web_apps():
 
 def test_network_policies_can_be_turned_off():
     assert not [d for d in render("--set", "networkPolicy.enabled=false") if d["kind"] == "NetworkPolicy"]
+
+
+METRICS = (
+    "appealai_appeals_total",
+    "appealai_appeal_seconds",
+    "appealai_verifier_failures_total",
+    "appealai_generation_tokens_per_second",
+)
+
+
+def test_monitoring_scrapes_the_api_and_the_dashboard_covers_every_metric():
+    docs = render()
+    find(docs, "Deployment", "prometheus")
+    find(docs, "Deployment", "grafana")
+    scrape = yaml.safe_load(find(docs, "ConfigMap", "prometheus-config")["data"]["prometheus.yml"])
+    targets = [t for job in scrape["scrape_configs"] for sc in job["static_configs"] for t in sc["targets"]]
+    assert "api:8000" in targets
+    dashboard = find(docs, "ConfigMap", "grafana-dashboards")["data"]["appealai.json"]
+    for metric in METRICS:
+        assert metric in dashboard, metric
+    hosts = [r["host"] for r in find(docs, "Ingress", "appealai")["spec"]["rules"]]
+    assert "grafana.appealai.localhost" in hosts
+
+
+def test_prometheus_may_scrape_the_api_and_grafana_may_query_prometheus():
+    docs = render()
+    assert "prometheus" in _allowed_apps(_policy_for(docs, "api"))
+    assert _allowed_apps(_policy_for(docs, "prometheus")) == {"grafana"}
+
+
+def test_the_7b_profile_turns_monitoring_off():
+    docs = render("-f", str(CHART / "values-7b.yaml"))
+    assert not [d for d in docs if d["metadata"]["name"] in {"prometheus", "grafana"}]
+    hosts = [r["host"] for r in find(docs, "Ingress", "appealai")["spec"]["rules"]]
+    assert "grafana.appealai.localhost" not in hosts
+
+
+def test_grafana_skips_alerting_and_has_time_to_start():
+    """At 500m CPU its first start ran migrations for minutes and the alerting warm-up timed out."""
+    c = find(render(), "Deployment", "grafana")["spec"]["template"]["spec"]["containers"][0]
+    env = {e["name"]: e["value"] for e in c["env"]}
+    assert env["GF_UNIFIED_ALERTING_ENABLED"] == "false"
+    probe = c["startupProbe"]
+    assert probe["failureThreshold"] * probe["periodSeconds"] >= 600
