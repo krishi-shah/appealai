@@ -23,9 +23,13 @@ class Chunk(BaseModel):
     url: str
 
 
+# Control characters other than tab and newlines; Postgres text cannot hold NUL at all.
+_CONTROL = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]")
+
+
 def normalize(text: str) -> str:
     """Same cleanup as the case text: plain quotes and dashes, entities decoded, single spaces."""
-    return clean_text(text)
+    return clean_text(_CONTROL.sub(" ", text))
 
 
 def _pieces(text: str) -> list[str]:

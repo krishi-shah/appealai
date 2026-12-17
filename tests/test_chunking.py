@@ -2,7 +2,7 @@ import numpy as np
 import pytest
 
 from appealai.ingest.documents import Criterion, Document, Section
-from appealai.retrieval.chunking import MAX_WORDS, chunk_document
+from appealai.retrieval.chunking import MAX_WORDS, chunk_document, normalize
 from appealai.retrieval.embed import QUERY_PREFIX, Embedder
 
 
@@ -70,3 +70,8 @@ def test_embeddings_are_unit_length_and_queries_get_the_prefix(monkeypatch):
 def test_chunk_text_uses_plain_quotes_and_dashes():
     [c] = chunk_document(doc([Section(name="", text="The plan\u2019s rule \u2013 see &amp; note.")]))
     assert c.text == "The plan's rule - see & note."
+
+
+def test_normalize_drops_nul_and_other_control_characters():
+    """Postgres text cannot hold NUL; one source document had it and stopped the index job."""
+    assert normalize("Coverage\x00 requires\x07 prior\x1f auth.") == "Coverage requires prior auth."
