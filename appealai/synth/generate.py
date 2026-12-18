@@ -25,7 +25,7 @@ from appealai.agent.prompts import retry_message
 from appealai.agent.schemas import AppealLetter, VerificationReport, letter_schema
 from appealai.agent.verify import verify
 from appealai.synth.examples import WriterExample
-from appealai.synth.repair import prune, snap_quotes
+from appealai.synth.repair import MIN_CLAIMS, prune, snap_quotes
 
 GUIDE = """
 
@@ -33,7 +33,8 @@ The independent reviewer who decided this case wrote the reasoning below. Use it
 arguments won. Do not cite it and do not mention a reviewer. Make an argument only if you can quote the
 evidence above word for word to support it; leave out any point the evidence does not support. Copy each
 quote character for character from the evidence it cites. Do not use a number, date or name from this
-reasoning unless the evidence you cite for that claim contains it.
+reasoning unless the evidence you cite for that claim contains it. Write at least {min_claims} claims, and
+support at least one of them with a policy (P) or medical evidence (E) passage when the evidence above has one.
 
 Reviewer's reasoning:
 {reasoning}"""
@@ -43,7 +44,10 @@ def teacher_messages(ex: WriterExample) -> list[dict[str, str]]:
     system, user = ex.messages
     return [
         system,
-        {"role": "user", "content": user["content"] + GUIDE.format(reasoning=ex.source_reasoning)},
+        {
+            "role": "user",
+            "content": user["content"] + GUIDE.format(reasoning=ex.source_reasoning, min_claims=MIN_CLAIMS),
+        },
     ]
 
 
@@ -67,6 +71,20 @@ def _repaired(
     return letter, report, repairs
 
 
+def quality_problems(letter: AppealLetter, store: EvidenceStore) -> dict[str, str]:
+    """Training letters must argue, not just pass: enough claims, and policy or medical support if offered."""
+    problems: dict[str, str] = {}
+    claims = letter.claims()
+    if len(claims) < MIN_CLAIMS:
+        problems["too_few_claims"] = f"Write at least {MIN_CLAIMS} claims; this letter has {len(claims)}."
+    offered = {k for k in store.items if k[0] in "PE"}
+    if offered and not any(e in offered for c in claims for e in c.evidence_ids):
+        problems["no_policy_or_medical_evidence"] = (
+            "Support at least one claim with a policy (P) or medical evidence (E) passage, quoted exactly."
+        )
+    return problems
+
+
 def rewrite(ex: WriterExample, teacher: ChatClient) -> dict[str, Any]:
     """Draft, repair, and if it still fails, one more draft with the verifier's problems, as at serving time."""
     store = EvidenceStore(items={k: Evidence(**v) for k, v in ex.evidence.items()})
@@ -81,7 +99,8 @@ def rewrite(ex: WriterExample, teacher: ChatClient) -> dict[str, Any]:
         except DraftError:
             continue
         letter, report, repairs = _repaired(draft, store, ex.required_criteria)
-        if report.passed:
+        quality = quality_problems(letter, store) if report.passed else {}
+        if report.passed and not quality:
             content = letter.model_dump_json()
             return out | {
                 "passed": True,
@@ -92,13 +111,13 @@ def rewrite(ex: WriterExample, teacher: ChatClient) -> dict[str, Any]:
         messages = [
             *messages,
             {"role": "assistant", "content": draft.model_dump_json()},
-            retry_message([p.message for p in report.problems]),
+            retry_message([p.message for p in report.problems] + list(quality.values())),
         ]
     if letter is None or report is None:
         return out | {"passed": False, "problems": ["invalid_output"]}
     return out | {
         "passed": False,
-        "problems": sorted({p.code for p in report.problems}),
+        "problems": sorted({p.code for p in report.problems} | set(quality)),
         "letter": letter.model_dump_json(),
     }
 

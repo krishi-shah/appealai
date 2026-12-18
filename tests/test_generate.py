@@ -7,6 +7,7 @@ from appealai.synth.generate import rewrite, run, teacher_messages
 
 POLICY = "Coverage applies when conservative therapy for at least six weeks has failed to relieve pain."
 FACT = "The patient completed eight weeks of physical therapy without relief."
+WON = "Surgery was found necessary once physical therapy had failed to help."
 
 
 def example(key="K1") -> WriterExample:
@@ -18,6 +19,7 @@ def example(key="K1") -> WriterExample:
         evidence={
             "P1": {"id": "P1", "kind": "P", "text": POLICY, "source": {}, "criterion_id": None},
             "R1": {"id": "R1", "kind": "R", "text": FACT, "source": {}, "criterion_id": None},
+            "W1": {"id": "W1", "kind": "W", "text": WON, "source": {}, "criterion_id": None},
         },
         required_criteria=[],
         source_reasoning="The reviewer found that therapy had failed, so surgery is medically necessary.",
@@ -39,10 +41,44 @@ def letter(quote: str) -> AppealLetter:
                             ],
                         }
                     ]
-                }
+                },
+                {
+                    "claims": [
+                        {
+                            "text": "The patient completed eight weeks of therapy.",
+                            "evidence_ids": ["R1"],
+                            "quotes": [
+                                {"evidence_id": "R1", "quote": "completed eight weeks of physical therapy"}
+                            ],
+                        },
+                        {
+                            "text": "Therapy did not relieve the pain.",
+                            "evidence_ids": ["R1"],
+                            "quotes": [{"evidence_id": "R1", "quote": "physical therapy without relief"}],
+                        },
+                    ]
+                },
             ]
         }
     )
+
+
+def short_letter() -> AppealLetter:
+    one = letter("conservative therapy for at least six weeks")
+    return AppealLetter.model_validate({"paragraphs": [one.paragraphs[0].model_dump()]})
+
+
+def letter_without_policy_or_medical_evidence() -> AppealLetter:
+    full = letter("conservative therapy for at least six weeks")
+    claims = [c.model_dump() for c in full.paragraphs[1].claims]
+    claims.append(
+        {
+            "text": "Surgery has been found necessary when therapy fails.",
+            "evidence_ids": ["W1"],
+            "quotes": [{"evidence_id": "W1", "quote": "physical therapy had failed to help"}],
+        }
+    )
+    return AppealLetter.model_validate({"paragraphs": [{"claims": claims}]})
 
 
 class Teacher:
@@ -175,3 +211,32 @@ def test_a_rerun_skips_finished_keys_and_appends_the_rest(tmp_path):
 
     keys = [json.loads(line)["key"] for line in out.read_text(encoding="utf-8").splitlines()]
     assert sorted(keys) == ["A", "B", "C"]
+
+
+def test_a_letter_with_fewer_than_three_claims_is_retried_then_dropped():
+    teacher = Teacher(short_letter(), short_letter())
+    out = rewrite(example(), teacher)
+    assert out["passed"] is False
+    assert out["problems"] == ["too_few_claims"]
+    assert "at least 3 claims" in teacher.seen[1][0][-1]["content"]
+
+
+def test_a_letter_citing_no_policy_or_medical_evidence_is_dropped_when_some_was_offered():
+    out = rewrite(example(), Teacher(letter_without_policy_or_medical_evidence(), short_letter()))
+    assert out["passed"] is False
+    assert out["problems"] == ["too_few_claims"]
+    first = rewrite(
+        example(),
+        Teacher(letter_without_policy_or_medical_evidence(), letter_without_policy_or_medical_evidence()),
+    )
+    assert first["problems"] == ["no_policy_or_medical_evidence"]
+
+
+def test_the_policy_rule_is_skipped_when_the_prompt_offered_no_policy_or_medical_evidence():
+    ex = example()
+    ex.evidence["W2"] = ex.evidence.pop("P1") | {"id": "W2", "kind": "W"}
+    only_won = AppealLetter.model_validate_json(
+        letter("conservative therapy for at least six weeks").model_dump_json().replace("P1", "W2")
+    )
+    out = rewrite(ex, Teacher(only_won))
+    assert out["passed"] is True
