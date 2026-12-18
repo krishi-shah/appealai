@@ -1,0 +1,9 @@
+{
+  "id": "demo-MN21-35656-18",
+  "synthetic": true,
+  "source_key": "MN21-35656",
+  "review_type": "medical_necessity",
+  "insurer": "Golden Poppy Health Plan",
+  "letter": "Golden Poppy Health Plan\nUtilization Management Department\nAugust 19, 2025\n\nRE: Notice of coverage denial\n\nDear Member,\n\nWe have completed our review of the request for substance abuse inpatient hospitalization services (ASAM Level 4.0). We are unable to approve it because the requested service is not medically necessary for your condition.\n\nYou have the right to appeal this decision and to ask for an Independent Medical Review through the California Department of Managed Health Care.\n\nSincerely,\nGolden Poppy Health Plan Medical Director",
+  "case_summary": "The patient has requested reimbursement for substance abuse inpatient hospitalization services (ASAM Level 4.0). For dimension 1, the patient was treated for opioid withdrawal with suboxone and other medications. The patient's Clinical Opiate Withdrawal Score (COWS) scores were from 0-4. For dimension 2, the patient has asthma that is well controlled. For dimension 3, the patient did not have psychiatric complaints. The patient was not suicidal or homicidal. He did not have any emotional, behavioral, or cognitive complications of his addictive disorder. He did not have uncontrolled behaviors posing an imminent danger to self or others, mental confusion or fluctuating orientation extreme depression, impairment of thought processes, or altered mental status."
+}

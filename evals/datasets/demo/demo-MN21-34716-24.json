@@ -1,0 +1,9 @@
+{
+  "id": "demo-MN21-34716-24",
+  "synthetic": true,
+  "source_key": "MN21-34716",
+  "review_type": "medical_necessity",
+  "insurer": "Harbor Light Health Plan",
+  "letter": "Harbor Light Health Plan\nUtilization Management Department\nJanuary 12, 2025\n\nRE: Notice of coverage denial\n\nDear Member,\n\nThis letter is about the request we received for deep transcranial magnetic stimulation (dTMS). We are unable to approve it because the requested service is not medically necessary for your condition.\n\nYou have the right to appeal this decision and to ask for an Independent Medical Review through the California Department of Managed Health Care.\n\nSincerely,\nHarbor Light Health Plan Medical Director",
+  "case_summary": "The patient has requested reimbursement for deep transcranial magnetic stimulation (dTMS). For this patient, TMS had worked successfully in the past. This patient presented to her provider with worsening of symptoms. For this course of TMS, the patient received treatment with dTMS, which involves a different coil and different depth of treatment, than rTMS. This patient has completed full treatment with PHQ-9 falling by 46% and resolution of suicidality attained."
+}

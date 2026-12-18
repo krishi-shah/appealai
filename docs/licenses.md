@@ -6,7 +6,7 @@ Checked before first use. "Pending" means the source is not used, or nothing der
 
 | Source | License | Status |
 |---|---|---|
-| California DMHC, IMR Determinations Trend | The portal lists no license id, only "Terms of Use" | **Pending** review of the terms. Used locally. No case text, derived data or trained weights are published |
+| California DMHC, IMR Determinations Trend | CC BY, as listed in the [data.gov catalog record](https://catalog.data.gov/harvest_record/3925f78f-680d-4f6a-b2e6-8b085b5639a8/raw) for this exact file | Attribution: "Source: California Department of Managed Health Care, Independent Medical Review (IMR) Determinations, Trend." Synthetic demo letters and UI images that quote IMR text are published with this attribution. Training letters, per case evaluation rows and trained weights are kept private |
 | HICRIC corpus and appeals benchmark (`Persius/hicric`, `Persius/imr-appeals`) | CC BY SA 4.0 | Attribution and share alike apply to anything derived from it |
 | CMS Medicare Coverage Database | Download page requires accepting AMA (CPT) and ADA (CDT) agreements | **Not used.** The project owner chose not to accept these agreements; nothing from CMS is downloaded |
 | PubMed abstracts | NCBI terms; some abstracts are under publisher copyright | Local retrieval only, never redistributed |

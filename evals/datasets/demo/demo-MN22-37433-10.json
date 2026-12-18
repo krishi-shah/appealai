@@ -1,0 +1,9 @@
+{
+  "id": "demo-MN22-37433-10",
+  "synthetic": true,
+  "source_key": "MN22-37433",
+  "review_type": "medical_necessity",
+  "insurer": "Redwood Valley Health Network",
+  "letter": "Redwood Valley Health Network\nUtilization Management Department\nOctober 15, 2025\n\nRE: Notice of coverage denial\n\nDear Member,\n\nThis letter is about the request we received for inpatient hospital services. We are unable to approve it because the requested service is not medically necessary for your condition.\n\nYou have the right to appeal this decision and to ask for an Independent Medical Review through the California Department of Managed Health Care.\n\nSincerely,\nRedwood Valley Health Network Medical Director",
+  "case_summary": "The patient has requested reimbursement for inpatient hospital services. The patient underwent a thorough neurological work-up including computed tomography (CT) and magnetic resonance imaging (MRI) examining the brain and neurovasculature. Notes reported that the patient was cleared for discharge by neurology."
+}

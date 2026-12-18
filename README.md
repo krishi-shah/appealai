@@ -1,8 +1,32 @@
 # AppealAI
 
+**Drafts appeals for denied health insurance claims, where every claim quotes its source and plain code checks every quote before the letter is shown.**
+
+[![CI](https://github.com/krishi-shah/appealai/actions/workflows/ci.yml/badge.svg)](https://github.com/krishi-shah/appealai/actions/workflows/ci.yml)
+[![End to end](https://github.com/krishi-shah/appealai/actions/workflows/e2e.yml/badge.svg)](https://github.com/krishi-shah/appealai/actions/workflows/e2e.yml)
+[![Images](https://github.com/krishi-shah/appealai/actions/workflows/images.yml/badge.svg)](https://github.com/krishi-shah/appealai/actions/workflows/images.yml)
+![Python 3.12](https://img.shields.io/badge/python-3.12-blue)
+![Runs on kind](https://img.shields.io/badge/deploy-kind%20%2B%20Helm-326ce5)
+![Cost](https://img.shields.io/badge/cost-%240-brightgreen)
+
 > **Research demo. This is not medical, legal or insurance advice.** Do not send a letter from this project to an insurer without review by someone qualified to give that advice.
 
 When a health plan denies a claim, the patient can appeal, but writing a strong appeal means citing the plan's own coverage rules and the medical evidence, which most people cannot do quickly. AppealAI drafts an appeal from a denial letter and a case summary. Every claim in a draft must quote a retrieved source word for word, and plain code, not a model, checks every quote, number and policy criterion before the letter is shown. A letter that fails is shown as "Not verified" with its problems listed. The project trains on real, public, deidentified decisions from California's Independent Medical Review program and runs on a laptop at no cost, on a local Kubernetes cluster.
+
+![AppealAI drafting an appeal from a synthetic demo denial, then verifying every citation](docs/images/demo.gif)
+
+*A real run on the laptop CPU with the fine tuned 1.5B model: pick a synthetic demo denial, draft, and every quote is checked against its source. This letter passed; about two in three do not.*
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/images/results.png" alt="Base versus fine tuned results on 50 frozen test cases"></td>
+    <td width="50%"><img src="docs/images/ui-verified.jpg" alt="A verified draft letter with its numbered citations"></td>
+  </tr>
+  <tr>
+    <td><sub>Fine tuning on 77 verified letters, measured on 50 frozen 2023+ cases.</sub></td>
+    <td><sub>A verified draft: each sentence cites case facts (R) or past won appeals (W).</sub></td>
+  </tr>
+</table>
 
 ## What it can do now
 
@@ -51,7 +75,15 @@ Copied from [reports/results.md](reports/results.md), which `evals/run_eval.py` 
 
 The quality gate (`evals/thresholds.yaml`) is the smoke run minus 0.05.
 
-A GIF of the UI is held back with the other IMR derived material: every letter quotes IMR text, and the portal's terms are still under review.
+The chart above is drawn from `reports/results.json` by `scripts/results_chart.py` (`uv run --with matplotlib python scripts/results_chart.py`).
+
+
+## Screenshots
+
+| Input | Drafting | Monitoring |
+|---|---|---|
+| ![Demo denial and case summary loaded](docs/images/ui-input.jpg) | ![Graph steps shown as they run](docs/images/ui-progress.jpg) | ![Grafana dashboard](docs/images/grafana.jpg) |
+| A synthetic denial from a fictional plan, and the case summary | Each graph step appears as it runs | Requests by outcome, drafting time, verifier problems, tokens/s |
 
 ## Architecture
 
@@ -144,7 +176,7 @@ Both kernels install this repository at the pushed commit and pin every model by
 
 | Source | Use | License |
 |---|---|---|
-| California DMHC Independent Medical Review decisions | Case facts, labels, won appeals | Portal "Terms of Use"; under review, so no derived data or weights are published yet |
+| California DMHC Independent Medical Review decisions | Case facts, labels, won appeals, synthetic demo letters | CC BY (per the data.gov catalog record). Source: California Department of Managed Health Care, IMR Determinations, Trend |
 | HICRIC (`Persius/hicric`) | Coverage policies, regulations, guidelines | CC BY SA 4.0 |
 | PubMed | Review and guideline abstracts | NCBI terms; used locally, not redistributed |
 | openFDA | Drug label indications | CC0 1.0 |
@@ -163,4 +195,5 @@ Every model and service license is in [docs/licenses.md](docs/licenses.md). The 
 * On a laptop CPU the 1.5B model takes about 1.5 minutes per draft after fine tuning (median 89 seconds) and 2.5 minutes before (median 150 seconds).
 * The writer was fine tuned on only 77 letters, from one teacher, and the evaluation covers 50 cases, so the gains have wide intervals. Training letters were filtered only by the verifier, not by a judge, so a letter can pass every quote check and still argue weakly.
 * IMR cases may be in the base model's pretraining data; this cannot be ruled out.
+* "Verified" means every quote and number matches its cited source, not that the source is relevant or the argument is strong. A verified letter can cite a past won appeal about a different treatment.
 * On Windows, Python cannot resolve `*.localhost` names (browsers and curl can), so scripts reach cluster services through `kubectl port-forward`.

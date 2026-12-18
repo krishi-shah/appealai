@@ -1,0 +1,9 @@
+{
+  "id": "demo-MN21-35856-14",
+  "synthetic": true,
+  "source_key": "MN21-35856",
+  "review_type": "medical_necessity",
+  "insurer": "Golden Poppy Health Plan",
+  "letter": "Golden Poppy Health Plan\nUtilization Management Department\nAugust 04, 2025\n\nRE: Notice of coverage denial\n\nDear Member,\n\nThis letter is about the request we received for Dupixent (600 mg loading dose followed by 300 mg every two weeks). We are unable to approve it because the requested service is not medically necessary for your condition.\n\nYou have the right to appeal this decision and to ask for an Independent Medical Review through the California Department of Managed Health Care.\n\nSincerely,\nGolden Poppy Health Plan Medical Director",
+  "case_summary": "The patient has requested authorization and coverage for Dupixent (600 mg loading dose followed by 300 mg every two weeks). This patient's records document a history of moderate-to-severe atopic dermatitis that has failed to substantially improve despite treatment with HPR Plus, hydrocortisone, triamcinolone, and tacrolimus. The patient's provider has recommended treatment with Dupixent, noting that immunosuppressant therapy is contraindicated for long-term treatment of the patient's face, neck, and arms."
+}
