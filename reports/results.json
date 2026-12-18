@@ -48,5 +48,117 @@
    },
    "judge": null
   }
+ },
+ "full": {
+  "base_rag": {
+   "model": "qwen2.5-1.5b-instruct-q4_k_m",
+   "description": "Base model with retrieval",
+   "metrics": {
+    "n_cases": 50,
+    "letters_produced": 1.0,
+    "citation_validity": {
+     "value": 0.46733668341708545,
+     "ci": [
+      0.31763271162123385,
+      0.6040875959911493
+     ]
+    },
+    "unsupported_claim_rate": {
+     "value": 0.4472361809045226,
+     "ci": [
+      0.3038956447963801,
+      0.5934325396825396
+     ]
+    },
+    "criteria_coverage": null,
+    "first_draft_pass_rate": {
+     "value": 0.0,
+     "ci": [
+      0.0,
+      0.0
+     ]
+    },
+    "verifier_pass_rate": {
+     "value": 0.0,
+     "ci": [
+      0.0,
+      0.0
+     ]
+    },
+    "bertscore_f1": {
+     "value": -0.07528624815167859,
+     "ci": [
+      -0.11040949611039833,
+      -0.03990584422432585
+     ]
+    },
+    "latency_p50_s": 150.41799935008748,
+    "latency_p95_s": 251.08418364998943,
+    "tokens_per_second_mean": 14.336919808097987,
+    "problem_codes": {
+     "quote_mismatch": 116,
+     "no_citation": 86,
+     "duplicate_claim": 82,
+     "unsupported_number": 33,
+     "no_outside_evidence": 28
+    }
+   },
+   "judge": null
+  },
+  "sft_rag": {
+   "model": "appealai-sft-1.5b-q4_k_m",
+   "description": "SFT model with retrieval",
+   "metrics": {
+    "n_cases": 50,
+    "letters_produced": 1.0,
+    "citation_validity": {
+     "value": 0.7007299270072993,
+     "ci": [
+      0.5915492957746479,
+      0.8000381679389313
+     ]
+    },
+    "unsupported_claim_rate": {
+     "value": 0.291970802919708,
+     "ci": [
+      0.19564808761033017,
+      0.39259920634920636
+     ]
+    },
+    "criteria_coverage": null,
+    "first_draft_pass_rate": {
+     "value": 0.26,
+     "ci": [
+      0.16,
+      0.38
+     ]
+    },
+    "verifier_pass_rate": {
+     "value": 0.32,
+     "ci": [
+      0.2,
+      0.46
+     ]
+    },
+    "bertscore_f1": {
+     "value": -0.03562074974528514,
+     "ci": [
+      -0.06604108887846814,
+      -0.004092786652734507
+     ]
+    },
+    "latency_p50_s": 89.13863845000742,
+    "latency_p95_s": 121.82313883995812,
+    "tokens_per_second_mean": 12.965457328912073,
+    "problem_codes": {
+     "quote_mismatch": 45,
+     "no_citation": 38,
+     "no_outside_evidence": 8,
+     "duplicate_claim": 7,
+     "unsupported_number": 5
+    }
+   },
+   "judge": null
+  }
  }
 }

@@ -6,14 +6,16 @@ When a health plan denies a claim, the patient can appeal, but writing a strong 
 
 ## What it can do now
 
-* **Draft an appeal.** Paste a denial letter and a case summary at http://appealai.localhost, or pick a synthetic demo letter. It names the denial type, searches the evidence and drafts a letter on the laptop CPU in about 2 to 3 minutes, showing each step as it runs.
+* **Draft an appeal.** Paste a denial letter and a case summary at http://appealai.localhost, or pick a synthetic demo letter. It names the denial type, searches the evidence and drafts a letter on the laptop CPU in about 1.5 minutes with the fine tuned model, showing each step as it runs.
 * **Cite every claim.** Each claim points to a numbered source: a coverage policy or regulation (P), a guideline, PubMed abstract or FDA label (E), a fact from the case (R), or a past California appeal that was won (W). The search covers 60,000 passages and 13,624 won appeals.
 * **Check every letter with plain code.** A letter is marked "Verified" only if every quote is word for word in its source and every number, date and code appears in the evidence the claim cites. Otherwise it is shown as "Not verified" with the problems listed, after one redraft.
 * **Refuse bad input.** Empty text, text over the length limit, or text that is not a denial gets a plain message. If the database or the model server is down, the message names which one.
 * **Measure itself.** A Grafana dashboard shows requests, drafting time, verifier problems, rejected inputs and generation speed. `evals/run_eval.py` scores letters, and a quality gate runs both in the cluster (`make smoke`) and on GitHub.
 * **Run anywhere Docker runs.** One Helm chart deploys it on a local kind cluster, with profiles for the 1.5B model, the 7B model, CI and an NVIDIA GPU.
 
-It cannot yet write letters that reliably pass its own checks: the writer is the untrained base model, and fine tuning it is the next milestone.
+* **Learn from won appeals.** A 1.5B writer fine tuned on 77 teacher letters that passed the verifier raises citation validity on 50 held out 2023+ cases from 0.47 to 0.70 and verified letters from 0 to 32%, at about 60% of the base model's drafting time.
+
+Most letters still fail its own checks: about two in three come back "Not verified".
 
 ## Status
 
@@ -24,20 +26,33 @@ It cannot yet write letters that reliably pass its own checks: the writer is the
 | Classifier baselines (TF IDF + logistic regression) | Done ([report](reports/classifier.md)) |
 | Appeal graph, verifier, API, UI, tracing, monitoring, network policies on kind | Done, verified end to end in the cluster |
 | Evaluation harness, frozen 300 case writer test set, smoke quality gate, end to end CI | Done |
-| Writer training examples | Builder done; examples not generated yet |
-| ModernBERT classifier, teacher rewrites, SFT, DPO, full evaluation | Not started: need free Kaggle GPUs |
+| Writer training data: 500 examples, teacher rewrites of 200 on Kaggle, 81 kept by the verifier | Done ([report](reports/training_data.md)) |
+| SFT of Qwen2.5-1.5B (LoRA, Kaggle T4), served as Q4_K_M GGUF in the cluster | Done |
+| Evaluation of base and SFT on the first 50 frozen test cases | Done |
+| DPO, 7B training, ModernBERT classifier, Phi-4 judge, full 300 case run | Not done: dropped to keep the project small |
 
 ## Results so far
 
-Only the smoke suite has been run, on the untrained base model. This table is copied from [reports/results.md](reports/results.md), which `evals/run_eval.py` writes; intervals are 95% bootstrap intervals over cases.
+Copied from [reports/results.md](reports/results.md), which `evals/run_eval.py` writes. Intervals are 95% bootstrap intervals over cases. Temperature 0, laptop CPU.
 
-| System | Model | Cases | Citation validity | Unsupported claims | Criteria coverage | First draft pass | Pass after retry | p50 latency (s) | Tokens/s |
-|---|---|---|---|---|---|---|---|---|---|
-| base_rag | qwen2.5-1.5b-instruct-q4_k_m | 10 | 0.58 [0.36, 0.76] | 0.42 [0.24, 0.64] | N/A | 0.00 [0.00, 0.00] | 0.10 [0.00, 0.30] | 164 | 12.8 |
+**Writer test set (first 50 of the 300 frozen cases, all 2023 or later, never used for training or tuning):**
 
-Ten validation cases at temperature 0. The quality gate (`evals/thresholds.yaml`) is this run minus 0.05. Point recall, the judge rubric and BERTScore are not in the table yet: they need the Phi-4 judge and the full 300 case run on the frozen test set, which come after fine tuning.
+| System | Model | Cases | Citation validity | Unsupported claims | Criteria coverage | First draft pass | Pass after retry | Point recall | BERTScore F1 | Judge (mean of 4) | p50 latency (s) | Tokens/s |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| base_rag | qwen2.5-1.5b-instruct-q4_k_m | 50 | 0.47 [0.32, 0.60] | 0.45 [0.30, 0.59] | N/A | 0.00 [0.00, 0.00] | 0.00 [0.00, 0.00] | not run | -0.08 [-0.11, -0.04] | not run | 150 | 14.3 |
+| sft_rag | appealai-sft-1.5b-q4_k_m | 50 | 0.70 [0.59, 0.80] | 0.29 [0.20, 0.39] | N/A | 0.26 [0.16, 0.38] | 0.32 [0.20, 0.46] | not run | -0.04 [-0.07, -0.00] | not run | 89 | 13.0 |
 
-A GIF of the UI will be added once the trained model produces letters worth showing.
+`base_rag` is Qwen2.5-1.5B-Instruct as released; `sft_rag` is the same model fine tuned on 77 verified teacher letters ([training data](reports/training_data.md)). Both get the same retrieval and the same one redraft. "Pass after retry" is the share of letters the verifier accepts. BERTScore compares each draft with the real reviewer's reasoning (rescaled, so 0 is about the similarity of unrelated text): neither model's letters read much like the reviewer's, and fine tuning changes that only a little. Point recall and the judge rubric need the Phi-4 judge, which was not run. With 50 cases the intervals are wide; the citation validity and pass rate intervals of the two systems do not overlap.
+
+**Smoke suite (10 validation cases, base model), the CI quality gate:**
+
+| System | Model | Cases | Citation validity | Unsupported claims | Criteria coverage | First draft pass | Pass after retry | Point recall | BERTScore F1 | Judge (mean of 4) | p50 latency (s) | Tokens/s |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| base_rag | qwen2.5-1.5b-instruct-q4_k_m | 10 | 0.58 [0.36, 0.76] | 0.42 [0.24, 0.64] | N/A | 0.00 [0.00, 0.00] | 0.10 [0.00, 0.30] | not run | not run | not run | 164 | 12.8 |
+
+The quality gate (`evals/thresholds.yaml`) is the smoke run minus 0.05.
+
+A GIF of the UI is held back with the other IMR derived material: every letter quotes IMR text, and the portal's terms are still under review.
 
 ## Architecture
 
@@ -108,7 +123,23 @@ uv run python -m evals.check_thresholds          # fails if a gated metric is be
 
 ## Reproducing training
 
-Training runs on free Kaggle GPUs. The notebooks and scripts in `training/` are not written yet; this section will give the exact steps once they are.
+Training runs on free Kaggle GPUs through `training/kaggle.py`, which pushes a script as a private GPU kernel and downloads its output. It needs `KAGGLE_USERNAME` and `KAGGLE_API_TOKEN` in `.env`.
+
+```bash
+uv run python -m appealai.synth.pairs --limit 500 --out data/synth/pairs.jsonl   # writer examples from train cases
+uv run python training/kaggle.py dataset data/synth/pairs.jsonl                    # private Kaggle dataset
+uv run python training/kaggle.py push training/teacher_kaggle.py --set LIMIT=200   # gpt-oss-20b rewrites, verifier filter
+uv run python training/kaggle.py wait appealai-teacher
+uv run python training/kaggle.py output appealai-teacher data/synth/teacher
+uv run python training/kaggle.py dataset data/synth/pairs.jsonl data/synth/teacher/rewrites.jsonl
+uv run python training/kaggle.py push training/sft_kaggle.py                       # LoRA SFT, merge, Q4_K_M GGUF
+uv run python training/kaggle.py wait appealai-sft
+uv run python training/kaggle.py output appealai-sft data/models/sft
+bash scripts/serve_gguf.sh data/models/sft/appealai-sft-1.5b-q4_k_m.gguf           # copy into the cluster volume
+make deploy EXTRA=data/models/sft/serve.yaml
+```
+
+Both kernels install this repository at the pushed commit and pin every model by revision and SHA256. The teacher run took 3.5 hours and SFT 29 minutes. The private dataset holds IMR derived text and is deleted after training.
 
 ## Data and licenses
 
@@ -129,6 +160,8 @@ Every model and service license is in [docs/licenses.md](docs/licenses.md). The 
 * The overturn rate rose from 47% (to 2020) to 68% (2023 on), so probabilities drift; the classifier report shows calibration before and after correction.
 * Demo denial letters are synthetic: generated from IMR case facts with fictional insurers.
 * **No policy criteria (known gap).** Numbered coverage criteria would come from Medicare NCDs and LCDs in the CMS Medicare Coverage Database, which this project does not use because downloading it requires accepting the AMA and ADA license agreements. The writer still cites HICRIC coverage policy text (up to 3 passages per letter), but those passages have no criterion ids, so no letter is checked against specific criteria and criteria coverage is always reported as not applicable. Policy search also often returns passages about other treatments; the retrieval benchmark will measure how often.
-* Evaluation will use a model judge (Phi-4), which has its own biases; agreement with a human will be reported beside it.
-* On a laptop CPU the 1.5B model takes about 2 to 3 minutes per draft (median 164 seconds in the smoke run).
+* No model judge was run, so argument quality is not scored beyond the verifier and BERTScore.
+* On a laptop CPU the 1.5B model takes about 1.5 minutes per draft after fine tuning (median 89 seconds) and 2.5 minutes before (median 150 seconds).
+* The writer was fine tuned on only 77 letters, from one teacher, and the evaluation covers 50 cases, so the gains have wide intervals. Training letters were filtered only by the verifier, not by a judge, so a letter can pass every quote check and still argue weakly.
+* IMR cases may be in the base model's pretraining data; this cannot be ruled out.
 * On Windows, Python cannot resolve `*.localhost` names (browsers and curl can), so scripts reach cluster services through `kubectl port-forward`.

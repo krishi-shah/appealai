@@ -20,7 +20,8 @@ Checked before first use. "Pending" means the source is not used, or nothing der
 | ModernBERT base | Apache 2.0 | Classifier, fine tuned |
 | BGE small en v1.5 | MIT | Embeddings |
 | gpt-oss-20b | Apache 2.0 (open weights) | Teacher. The license does not restrict training on outputs |
-| Mistral Small 3.2 24B Instruct | Apache 2.0 | Filter judge |
+| Mistral Small 3.2 24B Instruct | Apache 2.0 | Filter judge (planned, not used) |
+| RoBERTa large | MIT | BERTScore in evaluation, used as released |
 | Phi-4 | MIT | Final evaluation judge (planned) |
 
 ## Software run in the cluster
