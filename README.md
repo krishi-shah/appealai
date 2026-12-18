@@ -1,4 +1,4 @@
-# AppealAI
+<p align="center"><img src="docs/images/banner.svg" alt="AppealAI: cited, verified appeal letters for denied health insurance claims" width="100%"></p>
 
 **Drafts appeals for denied health insurance claims, where every claim quotes its source and plain code checks every quote before the letter is shown.**
 
