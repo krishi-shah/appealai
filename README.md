@@ -6,13 +6,12 @@ When a health plan denies a claim, the patient can appeal, but writing a strong 
 
 ## What it can do now
 
-* **Draft an appeal.** Paste a denial letter and a case summary at http://appealai.localhost, or pick a synthetic demo letter. It names the denial type, searches the evidence and drafts a letter on the laptop CPU in about 1.5 minutes with the fine tuned model, showing each step as it runs.
+* **Draft an appeal.** Paste a denial letter and a case summary at http://appealai.localhost, or pick a synthetic demo letter. It names the denial type, searches the evidence and drafts a letter on the laptop CPU in about 1.5 to 2 minutes with the fine tuned model, showing each step as it runs.
 * **Cite every claim.** Each claim points to a numbered source: a coverage policy or regulation (P), a guideline, PubMed abstract or FDA label (E), a fact from the case (R), or a past California appeal that was won (W). The search covers 60,000 passages and 13,624 won appeals.
 * **Check every letter with plain code.** A letter is marked "Verified" only if every quote is word for word in its source and every number, date and code appears in the evidence the claim cites. Otherwise it is shown as "Not verified" with the problems listed, after one redraft.
 * **Refuse bad input.** Empty text, text over the length limit, or text that is not a denial gets a plain message. If the database or the model server is down, the message names which one.
 * **Measure itself.** A Grafana dashboard shows requests, drafting time, verifier problems, rejected inputs and generation speed. `evals/run_eval.py` scores letters, and a quality gate runs both in the cluster (`make smoke`) and on GitHub.
 * **Run anywhere Docker runs.** One Helm chart deploys it on a local kind cluster, with profiles for the 1.5B model, the 7B model, CI and an NVIDIA GPU.
-
 * **Learn from won appeals.** A 1.5B writer fine tuned on 77 teacher letters that passed the verifier raises citation validity on 50 held out 2023+ cases from 0.47 to 0.70 and verified letters from 0 to 32%, at about 60% of the base model's drafting time.
 
 Most letters still fail its own checks: about two in three come back "Not verified".
@@ -26,7 +25,7 @@ Most letters still fail its own checks: about two in three come back "Not verifi
 | Classifier baselines (TF IDF + logistic regression) | Done ([report](reports/classifier.md)) |
 | Appeal graph, verifier, API, UI, tracing, monitoring, network policies on kind | Done, verified end to end in the cluster |
 | Evaluation harness, frozen 300 case writer test set, smoke quality gate, end to end CI | Done |
-| Writer training data: 500 examples, teacher rewrites of 200 on Kaggle, 81 kept by the verifier | Done ([report](reports/training_data.md)) |
+| Writer training data: 500 examples, teacher rewrites of 200 on Kaggle, 81 kept after verifier and quality filters | Done ([report](reports/training_data.md)) |
 | SFT of Qwen2.5-1.5B (LoRA, Kaggle T4), served as Q4_K_M GGUF in the cluster | Done |
 | Evaluation of base and SFT on the first 50 frozen test cases | Done |
 | DPO, 7B training, ModernBERT classifier, Phi-4 judge, full 300 case run | Not done: dropped to keep the project small |
