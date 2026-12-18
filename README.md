@@ -8,6 +8,7 @@
 ![Python 3.12](https://img.shields.io/badge/python-3.12-blue)
 ![Runs on kind](https://img.shields.io/badge/deploy-kind%20%2B%20Helm-326ce5)
 ![Cost](https://img.shields.io/badge/cost-%240-brightgreen)
+[![License: MIT](https://img.shields.io/badge/license-MIT-yellow)](LICENSE)
 
 > **Research demo. This is not medical, legal or insurance advice.** Do not send a letter from this project to an insurer without review by someone qualified to give that advice.
 
@@ -173,6 +174,8 @@ make deploy EXTRA=data/models/sft/serve.yaml
 Both kernels install this repository at the pushed commit and pin every model by revision and SHA256. The teacher run took 3.5 hours and SFT 29 minutes. The private dataset holds IMR derived text and is deleted after training.
 
 ## Data and licenses
+
+The code is under the [MIT license](LICENSE). The data and models it uses keep their own licenses, listed below; in particular, anything derived from HICRIC inherits CC BY SA 4.0.
 
 | Source | Use | License |
 |---|---|---|

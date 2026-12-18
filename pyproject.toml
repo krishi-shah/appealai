@@ -7,6 +7,8 @@ name = "appealai"
 version = "0.1.0"
 description = "Drafts cited, verified appeals for denied health insurance claims with a fine tuned open LLM. Research demo."
 readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
 requires-python = ">=3.12,<3.13"
 authors = [{ name = "Krishi Shah" }]
 dependencies = [
